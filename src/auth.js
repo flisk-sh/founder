@@ -13,9 +13,12 @@ const eq = (a, b) => { if (a.length !== b.length) return false; let r = 0; for (
 export const cookieOf = (req, n) => (req.headers.get('cookie') || '').split(/;\s*/).find((c) => c.startsWith(n + '='))?.slice(n.length + 1) || '';
 const cookie = (n, v, maxAge) => `${n}=${v}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${maxAge}`;
 
+// Cookie bytes are untrusted; malformed percent-encoding must not throw a 500.
+const safeDecode = (v) => { try { return decodeURIComponent(v); } catch { return ''; } };
+
 // { id, login } of the signed-in person, or null.
 export async function session(req, env, now = Date.now()) {
-  const [id, login, exp, sig] = decodeURIComponent(cookieOf(req, COOKIE)).split('|');
+  const [id, login, exp, sig] = safeDecode(cookieOf(req, COOKIE)).split('|');
   if (!id || !sig || !env.SESSION_SECRET || !(Number(exp) > now)) return null;
   return eq(sig, await mac(env.SESSION_SECRET, `${id}|${login}|${exp}`)) ? { id, login } : null;
 }
