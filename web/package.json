@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "test:browser": "bun test/business-load.mjs",
     "build": "vite build && bun ../scripts/embed-web.mjs"
   },
   "dependencies": {
@@ -16,6 +17,7 @@
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^6.3.0",
+    "playwright": "^1.65.2",
     "vite": "^8.3.8"
   }
 }

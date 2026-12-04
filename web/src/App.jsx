@@ -450,7 +450,7 @@ function Business({id, onChange, onDeleted, businesses, go}) {
   const [drawer, setDrawer] = useState(''), [palette, setPalette] = useState(false);
   const [text, setText] = useState(''), [adding, setAdding] = useState(false), [doc, setDoc] = useState(null), inputRef = useRef(null), toast = useToast();
   const say = (body) => toast({body, autoHideDuration: 4000});
-  const {d, busy, load, run, act, start, stop, approve, yesAll: yesAllOf, setCap} = useBusiness(id, {say, onChange});
+  const {d, state, busy, load, retry, run, act, start, stop, approve, yesAll: yesAllOf, setCap} = useBusiness(id, {say, onChange});
   // The chat on the right is chat.flisk.si/embed. It takes the business as context, and a question to put in its box.
   const chatRef = useRef(null);
   const toChat = (msg) => chatRef.current?.contentWindow?.postMessage(msg, CHAT_ORIGIN);
@@ -472,6 +472,19 @@ function Business({id, onChange, onDeleted, businesses, go}) {
     {keys: 'mod+k', allowInInputs: true, onPress: () => setPalette((x) => !x)},
     {keys: '/', onPress: () => inputRef.current?.focus?.()},
   ]);
+  if (state.status === 'error') {
+    const missing = state.error.cause === 404;
+    return <div className="page narrow"><Card><VStack gap={3}>
+      <div role="alert">
+        <Heading level={2}>{missing ? 'This business could not be found.' : 'This business could not be loaded.'}</Heading>
+        <Text color="secondary">{missing ? 'It may have been deleted, or the link is wrong.' : state.error.message}</Text>
+      </div>
+      <HStack gap={3}>
+        <Button label="Try again" onClick={retry} />
+        <a className="link" href="/app">Back to my businesses</a>
+      </HStack>
+    </VStack></Card></div>;
+  }
   if (!d) return <div className="page"><Text color="secondary">Loading…</Text></div>;
   const b = d.business, working = b.status === 'active' && d.work.some((w) => w.status === 'approved' || w.status === 'running');
   // Started but nothing queued: it is on and waiting for the next yes, not working.
