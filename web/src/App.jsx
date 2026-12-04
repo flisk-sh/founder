@@ -1,4 +1,4 @@
-import {call, money, nJobs, SPEND_LABEL} from './client.js';
+import {call, money, nJobs, signinError, SPEND_LABEL} from './client.js';
 import {useBusiness} from './useBusiness.js';
 import EdgePanel from './EdgePanel.jsx';
 import {useCallback, useEffect, useRef, useState} from 'react';
@@ -60,6 +60,14 @@ const KIND_ICON = {engineering: BoltIcon, research: LightBulbIcon, growth: Chart
 
 // ---------- signed out ----------
 function Landing() {
+  const [error] = useState(() => signinError(location.search));
+  useEffect(() => {
+    if (!error) return;
+    const url = new URL(location.href);
+    if (!signinError(url.search)) return;
+    url.searchParams.delete('signin');
+    history.replaceState(history.state, '', url);
+  }, [error]);
   const steps = [
     [LightBulbIcon, '1. Tell us about your business', 'A sentence is enough, like “a family pizzeria near the station”. You get a plan, a simple web page and the first jobs.'],
     [ShieldCheckIcon, '2. Say yes or no', 'Every job shows what it costs. Nothing is done, paid, sent or put online until you say yes.'],
@@ -70,6 +78,7 @@ function Landing() {
     <div style={{height: '100%', overflow: 'auto'}}>
       <div className="hero">
         <VStack gap={4} align="center">
+          {error && <Banner status="error" title={error} />}
           <Badge label="Free to try" variant="blue" icon={ic(SparklesIcon)} />
           <h1>A helper for your business that always asks first</h1>
           <Text color="secondary">For restaurants, cafés, shops and new ideas. It writes a plan, makes a simple web page and does only the jobs you say yes to. You stay in charge of every step and every dollar.</Text>
