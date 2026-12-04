@@ -261,7 +261,7 @@ function VisitsPanel({d, reload, say}) {
   const best = Object.entries(by).sort((a, b) => b[1] - a[1])[0];
   return (
     <EdgePanel edge="bottom" title="Visitors"
-      summary={`${site.visits_week || 0} this week · ${site.visits_total || 0} in total · ${(site.signups || []).length} left their email`}>
+      summary={`${site.visits_week || 0} this week · ${site.visits_total || 0} in total · ${site.signups_total ?? (site.signups || []).length} left their email`}>
       <div className="vp-body">
         <div className="heat" role="img" aria-label="Visits per day over the last 12 weeks">
           <div className="heat-days">{['Mon', '', 'Wed', '', 'Fri', '', 'Sun'].map((x, i) => <span key={i}>{x}</span>)}</div>
@@ -353,7 +353,7 @@ function KanbanPanel({d, act}) {
 function PeoplePanel({d}) {
   const mails = (d.site?.signups || []).slice(0, 12);
   return (
-    <EdgePanel edge="right" title="People" summary={`${(d.site?.signups || []).length} replies · social not connected`}>
+    <EdgePanel edge="right" title="People" summary={`${d.site?.signups_total ?? (d.site?.signups || []).length} replies · social not connected`}>
       <VStack gap={3} style={{padding: 12}}>
         <Heading level={4} accessibilityLevel={2}>Left their email</Heading>
         {mails.length ? <Table data={mails} idKey="email" columns={[{key: 'email', header: 'Email'}, {key: 'at', header: 'When', renderCell: (x) => ago(x.at)}]} />
@@ -586,8 +586,8 @@ function Business({id, onChange, onDeleted, businesses, go}) {
             {d.work.filter((w) => w.result).map((w) => <li key={w.id}><button onClick={() => setDoc({title: w.title, body: w.result + (w.verified ? '\n\n**Good to know:** ' + w.verified : '')})}><Icon icon={CheckCircleIcon} size="sm" />{w.title}</button><em>{ago(w.finished || w.created)}</em></li>)}
             {!d.work.some((w) => w.result) && <li className="muted">Finished jobs appear here as documents you can read and copy.</li>}
           </ul>
-          <div className="sec-h"><h3>People who want to hear from you</h3><span className="sub">{d.site?.signups.length || 0}</span>
-            {d.site?.signups.length > 0 && <button className="link" onClick={() => { navigator.clipboard?.writeText(d.site.signups.map((x) => x.email).join('\n')); say('Emails copied'); }}>Copy all</button>}</div>
+          <div className="sec-h"><h3>People who want to hear from you</h3><span className="sub">{d.site?.signups_total ?? d.site?.signups.length ?? 0}</span>
+            {d.site?.signups.length > 0 && <button className="link" onClick={() => { navigator.clipboard?.writeText(d.site.signups.map((x) => x.email).join('\n')); say('Emails copied'); }}>{(d.site?.signups_total ?? 0) > d.site.signups.length ? `Copy newest ${d.site.signups.length}` : 'Copy all'}</button>}</div>
           {d.site?.signups.length
             ? <table className="tbl"><tbody>{d.site.signups.slice(0, 6).map((x) => <tr key={x.email}><td>{x.email}</td><td><em>{ago(x.at)}</em></td><td><button className="link" aria-label={'Remove ' + x.email} onClick={() => call('/api/businesses/' + b.id + '/signups', 'DELETE', {email: x.email}).then(load)}>Remove</button></td></tr>)}</tbody></table>
             : <Text type="supporting" color="secondary">{d.site?.published ? 'When visitors leave their email on your page, it shows here.' : 'Once your page is online, visitors can leave their email and it shows here.'}</Text>}
