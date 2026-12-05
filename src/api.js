@@ -4,7 +4,7 @@ import { endExperiment, experimentStats, siteStats, startExperiment } from './si
 import { syncShortLink } from './shortlink.js';
 import { approve, reject, retry, runNow, start, stop } from './lifecycle.js';
 import { audit, caps, own, spent } from './store.js';
-import { checkName, HOLD_MS, KINDS, SPEND, workHash } from './policy.js';
+import { checkName, HOLD_MS, KINDS, PUBLISH_TASK, SPEND, workHash } from './policy.js';
 
 const id = () => crypto.randomUUID();
 export const json = (status, body, extra = {}) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...extra } });
@@ -139,14 +139,18 @@ export async function api(req, env, url, me, now = Date.now()) {
       return json(200, { ok: true });
     }
     if (sub === '/work' && m === 'POST') {
-      const kind = KINDS.includes(body.kind) ? body.kind : null, spend = SPEND.includes(body.spend_kind) ? body.spend_kind : 'llm';
-      const cost = Number(body.cost_usd ?? 0), title = str(body.title, 120);
-      if (!kind || !title || !(cost >= 0 && cost <= 1000)) return err(400, 'work_invalid');
-      const w = { id: id(), business_id: b.id, kind, title, body: str(body.body, 4000), spend_kind: spend, cost_usd: cost };
+      const task = body.kind === PUBLISH_TASK.kind ? PUBLISH_TASK : {
+        kind: KINDS.includes(body.kind) ? body.kind : null,
+        title: str(body.title, 120), body: str(body.body, 4000),
+        spend_kind: SPEND.includes(body.spend_kind) ? body.spend_kind : 'llm',
+        cost_usd: Number(body.cost_usd ?? 0),
+      };
+      if (!task.kind || !task.title || !(task.cost_usd >= 0 && task.cost_usd <= 1000)) return err(400, 'work_invalid');
+      const w = { id: id(), business_id: b.id, ...task };
       w.hash = await workHash(w);
       await env.DB.prepare('INSERT INTO work_items (id, business_id, kind, title, body, spend_kind, cost_usd, status, hash, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-        .bind(w.id, b.id, kind, title, w.body, spend, cost, 'proposed', w.hash, now).run();
-      await audit(env, b.id, me.id, 'proposed', `${title} (${kind}, up to $${cost} ${spend})`, now);
+        .bind(w.id, b.id, w.kind, w.title, w.body, w.spend_kind, w.cost_usd, 'proposed', w.hash, now).run();
+      await audit(env, b.id, me.id, 'proposed', `${w.title} (${w.kind}, up to $${w.cost_usd} ${w.spend_kind})`, now);
       return json(201, w);
     }
     if (sub === '/unpublish' && m === 'POST') {

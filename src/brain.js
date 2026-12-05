@@ -1,7 +1,7 @@
 // The founder brain: turns an idea into a company draft, answers chat about the business, and does approved tasks.
 // Everything it makes is a proposal or a draft. Model output is data: clamped, typed, and never run or served as HTML.
 import { ask, firstJson } from './model.js';
-import { SPEND } from './policy.js';
+import { PUBLISH_TASK, SPEND } from './policy.js';
 import { cleanTask, interpretChat, s } from './reply.js';
 
 export { parsePlainChat, toText } from './reply.js';
@@ -34,8 +34,8 @@ export async function onboard(env, idea) {
   const j = ans ? firstJson(ans.text) : null;
   const name = suggestName(idea);
   if (j && Array.isArray(j.tasks)) {
-    const tasks = j.tasks.map(cleanTask).filter(Boolean).slice(0, 6);
-    if (tasks.length >= 3) return { offline: false, model: ans.model, one_liner: s(j.one_liner, 160), vision: s(j.vision, 600), north_star: s(j.north_star, 80) || 'Paying customers', landing: cleanLanding(j.landing, name), tasks, name };
+    const tasks = j.tasks.map(cleanTask).filter(Boolean).slice(0, 5);
+    if (tasks.length >= 3) return { offline: false, model: ans.model, one_liner: s(j.one_liner, 160), vision: s(j.vision, 600), north_star: s(j.north_star, 80) || 'Paying customers', landing: cleanLanding(j.landing, name), tasks: [...tasks, PUBLISH_TASK], name };
   }
   return offlineOnboard(idea, name);
 }
@@ -58,7 +58,7 @@ export function offlineOnboard(idea, name = suggestName(idea)) {
     tasks: [
       { kind: 'research', title: 'Describe your best customers', body: 'Who they are, when they come, and where they hear about places like yours.', spend_kind: 'llm', cost_usd: 0.5 },
       { kind: 'research', title: 'Look at 4 places people compare you with', body: 'Their prices, what guests praise and complain about, and what makes you different.', spend_kind: 'llm', cost_usd: 0.5 },
-      { kind: 'engineering', title: 'Put your web page online', body: 'Your page goes online with a form where people can leave their email.', spend_kind: 'infra', cost_usd: 1 },
+      PUBLISH_TASK,
       { kind: 'growth', title: 'Write 3 posts for Facebook and Instagram', body: 'Only written for you. You read them and post them yourself.', spend_kind: 'llm', cost_usd: 0.3 },
       { kind: 'ops', title: 'Choose your first prices', body: 'A simple price list to start with, and why. Nothing is charged.', spend_kind: 'llm', cost_usd: 0.2 },
     ],

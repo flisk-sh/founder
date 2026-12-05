@@ -6,6 +6,14 @@ export const RESERVED = new Set(('www app api mail email smtp mx ns dns admin ro
   + 'inference ranker citable helpdock labs learn brain roadmap releases demos tools skills website docs blog news flisk polsia '
   + 'games search gardener backtogreen badges cmd practice').split(' '));
 export const KINDS = ['engineering', 'research', 'growth', 'ops'];
+// Only the server or an explicit owner request can create this kind. It is not offered to the model.
+export const PUBLISH_TASK = Object.freeze({
+  kind: 'publish',
+  title: 'Put your web page online',
+  body: 'Your page goes online with a form where people can leave their email.',
+  spend_kind: 'infra',
+  cost_usd: 1,
+});
 export const SPEND = ['llm', 'ads', 'infra', 'mail'];
 export const DEFAULT_CAPS = { llm: 10, ads: 0, infra: 5, mail: 0 };
 export const HOLD_MS = 30 * 864e5;

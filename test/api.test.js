@@ -112,7 +112,7 @@ describe('web page online', () => {
     const id = ob.id || ob.business?.id;
     await req(e, a, `/api/businesses/${id}/start`, 'POST', {});
     const d = await (await req(e, a, `/api/businesses/${id}`)).json();
-    const w = d.work.find((x) => /web page online/i.test(x.title));
+    const w = d.work.find((x) => x.kind === 'publish');
     return { e, a, id, w };
   }
   test('nothing is public until the owner approves the job', async () => {
@@ -122,6 +122,19 @@ describe('web page online', () => {
     const r = await worker.fetch(new Request(`${O}/s/bakery`), e);
     expect(r.status).toBe(200);
     expect(await r.text()).toContain('name="email"');
+  });
+  test('a menu job cannot publish, and an explicit publish request gets the canonical approval text', async () => {
+    const { e, a, id } = await online();
+    const path = `/api/businesses/${id}/work`;
+    const menu = await (await req(e, a, path, 'POST', { kind: 'engineering', title: 'Publish the summer menu' })).json();
+    expect((await (await req(e, a, `/api/work/${menu.id}/approve`, 'POST', { hash: menu.hash })).json()).status).toBe('failed');
+    expect((await worker.fetch(new Request(`${O}/s/bakery`), e)).status).toBe(404);
+
+    const task = await (await req(e, a, path, 'POST', { kind: 'publish', title: 'Innocuous title', spend_kind: 'llm' })).json();
+    expect(task).toMatchObject({ kind: 'publish', title: 'Put your web page online', spend_kind: 'infra' });
+    expect((await worker.fetch(new Request(`${O}/s/bakery`), e)).status).toBe(404);
+    expect((await (await req(e, a, `/api/work/${task.id}/approve`, 'POST', { hash: task.hash })).json()).status).toBe('done');
+    expect((await worker.fetch(new Request(`${O}/s/bakery`), e)).status).toBe(200);
   });
   test('sign-ups are saved once, bots and bad emails are not', async () => {
     const { e, a, id, w } = await online();
