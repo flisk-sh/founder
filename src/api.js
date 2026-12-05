@@ -167,9 +167,22 @@ export async function api(req, env, url, me, now = Date.now()) {
     }
     if (sub === '/export' && m === 'GET') {
       const all = async (sql) => (await env.DB.prepare(sql).bind(b.id).all()).results;
-      const data = { format: 'founder-export.v1', exported: new Date(now).toISOString(), business: b, caps: await all('SELECT kind, monthly_usd FROM caps WHERE business_id = ?'),
-        work: await all('SELECT * FROM work_items WHERE business_id = ?'), meter: await all('SELECT * FROM meter WHERE business_id = ?'), audit: await all('SELECT * FROM audit WHERE business_id = ?'),
-        signups: await all('SELECT email, at FROM signups WHERE business_id = ?'), visits: await all('SELECT day, n FROM visits WHERE business_id = ?') };
+      const data = { format: 'founder-export.v1', 
+        exported: new Date(now).toISOString(), 
+        business: b, 
+        caps: await all('SELECT kind, monthly_usd FROM caps WHERE business_id = ?'),
+        work: await all('SELECT * FROM work_items WHERE business_id = ?'),
+         meter: await all('SELECT * FROM meter WHERE business_id = ?'),
+          audit: await all('SELECT * FROM audit WHERE business_id = ?'),
+        signups: await all('SELECT email, at FROM signups WHERE business_id = ?'),
+         visits: await all('SELECT day, n FROM visits WHERE business_id = ?'),
+        messages: await all('SELECT role,content,at FROM messages WHERE business_id = ? ORDER BY at'),
+        drafts: await all('SELECT data,offline,updated FROM drafts WHERE business_id = ? '),
+        sites: await all('SELECT data, published FROM sites WHERE business_id = ?'),
+        experiments: await all('SELECT b_data, running, started, ended, winner FROM experiments WHERE business_id = ?'),
+        exp_counts: await all('SELECT variant, visits, signups FROM exp_counts WHERE business_id = ?')
+
+       };
       return json(200, data, { 'content-disposition': `attachment; filename="${b.name}-export.json"` });
     }
     if (!sub && m === 'DELETE') {

@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import worker from '../src/index.js';
 import { d1 } from './d1.js';
 import { checkName, fitsCap } from '../src/policy.js';
+import { readFileSync } from 'node:fs';
 
 const O = 'http://localhost';
 function env() { return { DB: d1(), SESSION_SECRET: 'test-secret', DEV_LOGIN: '1' }; }
@@ -16,6 +17,15 @@ async function setup() {
   return { e, a, b, id: (await r.json()).id };
 }
 
+const EXPORT_KEY = {caps:'caps', work_items: 'work', meter:'meter',audit:'audit',
+  visits: 'visits',drafts:'drafts', messages:'messages', sites:'sites',
+   experiments:'experiments',exp_counts:'exp_counts'};
+const EXCLUDED = new Set();
+const perBusinessTables = [...readFileSync(new URL('../schema.sql', import.meta.url), 'utf8').replace(/--.*$/gm,'')
+  .matchAll(/CREATE TABLE IF NOT EXISTS (\w+) \(([^;]*)\)/g)].filter(([, ,cols]) =>{
+    /\bbusiness_id\b/.test(cols)
+  }).map(([,name]) =>name );
+  
 describe('names', () => {
   test('valid, reserved, invalid', () => {
     expect(checkName('Acme')).toEqual({ name: 'acme' });
@@ -95,6 +105,15 @@ describe('data', () => {
     expect((await req(e, a, `/api/businesses/${id}`, 'DELETE', { confirm: 'acme' })).status).toBe(200);
     expect(e.DB.raw.query('SELECT COUNT(*) c FROM audit').get().c).toBe(0);
   });
+  test('every per-business table is in export except for excluded',async ()=>{
+    const {e,a,id} = await setup();
+    const ex = await (await req(e,a, `/api/businesses/${id}/export`)).json();
+    for(const table of perBusinessTables){
+      if(EXCLUDED.has(table)) continue;
+      expect(EXPORT_KEY[table], `&{table} has no export key: add it to EXPORT_KEY or EXCLUDED`).toBeDefined();
+      expect(Array.isArray(ex[EXPORT_KEY[table]]), `export is missing ${EXPORT_KEY[table]} (from ${table})`).toBe(true);
+    }
+  })
   test('pages carry strict security headers', async () => {
     const r = await worker.fetch(new Request(`${O}/`), env());
     expect(r.headers.get('content-security-policy')).toContain("frame-ancestors 'self' https://analytics.flisk.si");
