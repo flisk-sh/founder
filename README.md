@@ -21,7 +21,7 @@ Not yet: real builds and deploys through fleet, mail, payments, ads. Those are t
 
 ## Safety
 
-- Strict CSP (scripts only from this site and flisk.si), `frame-ancestors 'none'`, `X-Frame-Options: DENY`, no referrer.
+- The cabinet allows scripts from its own origin, flisk.si, and flisk.sh. Its CSP uses `frame-ancestors 'self' https://analytics.flisk.si` so the analytics dashboard can embed it. The cabinet sends no `X-Frame-Options` header and uses `Referrer-Policy: no-referrer`.
 - Changes need a same-origin `Origin` header and a JSON body, so a cross-site form cannot act with your cookie.
 - Session cookie is HMAC-signed, `HttpOnly`, `Secure`, 14 days. `/auth/dev` works only on localhost with `DEV_LOGIN=1`.
 - Reserved names (product names like `login`, `chat`, `www`) can never be claimed.
