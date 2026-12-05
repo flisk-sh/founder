@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'bun:test';
 import { d1 } from './d1.js';
 import { approve, reject, start, stop } from '../src/lifecycle.js';
-import { workHash } from '../src/policy.js';
+import { fitsCap, workHash } from '../src/policy.js';
+import { caps, spent } from '../src/store.js';
 
 async function world(north_star = 'Customers') {
   const env = { DB: d1() }, me = { id: 'u1' }, now = Date.now();
@@ -33,6 +34,47 @@ describe('lifecycle', () => {
     expect(await status(env)).toBe('cancelled');
     expect((await approve(env, me, { ...w, status: 'proposed', b_status: 'stopped' }, w.hash, now)).error).toBe('business_stopped');
   });
+  test('stop releases the money reserved for approved jobs, once', async () => {
+    const { env, me, now, b, w } = await world();
+    const before = await spent(env, 'b1', now);
+    await approve(env, me, w, w.hash, now);
+    expect((await spent(env, 'b1', now)).llm).toBe(0.2);
+
+    await stop(env, me, b, now);
+    await stop(env, me, b, now); // a second STOP must not release again
+
+    const after = await spent(env, 'b1', now);
+    expect(after).toEqual(before);
+    const limit = await caps(env, 'b1');
+    expect(fitsCap('llm', limit.llm, after, limit).ok).toBe(true); // the whole cap is free
+    const { results } = await env.DB.prepare('SELECT cost_usd, note FROM meter ORDER BY rowid').all();
+    expect(results).toEqual([
+      { cost_usd: 0.2, note: 'reserved: Look around' },
+      { cost_usd: -0.2, note: 'released: stop' },
+    ]);
+  });
+
+  test('stop leaves proposed jobs and real cost rows untouched', async () => {
+    const { env, me, now, b } = await world();
+    await env.DB.prepare('INSERT INTO meter (business_id, kind, cost_usd, note, at) VALUES (?, ?, ?, ?, ?)')
+      .bind('b1', 'llm', 1.5, 'real cost of an earlier job', now).run();
+
+    await stop(env, me, b, now);
+
+    expect((await spent(env, 'b1', now)).llm).toBe(1.5);
+    expect((await env.DB.prepare('SELECT COUNT(*) AS c FROM meter').first()).c).toBe(1);
+  });
+
+  test('stop in a later month does not give that month extra budget', async () => {
+    const { env, me, b, w } = await world();
+    const january = Date.UTC(2026, 0, 31), february = Date.UTC(2026, 1, 1);
+
+    await approve(env, me, w, w.hash, january);
+    await stop(env, me, b, february);
+
+    expect((await spent(env, 'b1', february)).llm).toBe(0);
+    expect((await env.DB.prepare('SELECT SUM(cost_usd) AS s FROM meter').first()).s).toBe(0);
+});
   test('a changed job cannot be approved with the old hash; a decided job cannot be rejected', async () => {
     const { env, me, now, w } = await world();
     expect((await approve(env, me, w, 'stale', now)).error).toBe('approval_mismatch');

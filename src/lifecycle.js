@@ -47,7 +47,10 @@ export async function start(env, me, b, now) {
 
 export async function stop(env, me, b, now) {
   await env.DB.prepare("UPDATE businesses SET status = 'stopped' WHERE id = ?").bind(b.id).run();
-  await env.DB.prepare("UPDATE work_items SET status = 'cancelled', decided = ? WHERE business_id = ? AND status IN ('proposed', 'approved')").bind(now, b.id).run();
+  await env.DB.batch([
+    env.DB.prepare("INSERT INTO meter (business_id, kind, cost_usd, note, at) SELECT business_id, spend_kind, -cost_usd, 'released: stop', decided FROM work_items WHERE business_id = ? AND status = 'approved'").bind(b.id),
+    env.DB.prepare("UPDATE work_items SET status = 'cancelled', decided = ? WHERE business_id = ? AND status IN ('proposed', 'approved')").bind(now, b.id),
+  ]);
   await audit(env, b.id, me.id, 'stopped', 'STOP pressed. All queued work cancelled.', now);
   return { status: 'stopped', ran: 0 };
 }
