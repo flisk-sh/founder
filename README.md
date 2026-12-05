@@ -34,6 +34,48 @@ bun test
 bun run dev                              # http://localhost:8799 (INFERENCE_KEY=... for real model drafts)
 ```
 
+## Business Dashboard Loading and Error Handling
+
+### Problem Statement
+
+Business information is loaded asynchronously from the API. Clear loading, error, and success states keep the dashboard understandable while a request is pending or unavailable. Without them, users can see a blank page or an indefinite loading message, may not know how to recover from a failed request, or may be shown business information that does not match the route they opened.
+
+### Original Issues
+
+- The loading message did not match the required text.
+- The error screen did not match the required message and button labels.
+- API errors could expose raw internal error codes.
+- Invalid business routes could fall back to the first business.
+- Multiple simultaneous requests could cause race conditions and stale data.
+- Retry and error transitions needed better handling.
+
+### Solution Implemented
+
+- Shows **“Loading business information...”** while business information is being requested.
+- Shows **“Unable to load this business”**, a friendly error message, and **Retry** / **Back to dashboard** actions when loading fails.
+- Shows the business dashboard when the API returns business data successfully.
+- Converts HTTP 400, 404, and 500 responses to user-friendly messages; network failures receive a connection-specific message. Unknown API error codes are not shown verbatim.
+- Retry clears the previous error and makes a fresh request. Success displays the dashboard; failure returns to the error state.
+- Back to dashboard navigates to `/app`, the existing dashboard route.
+- Missing, malformed, unknown, or unauthorized business IDs do not silently select the first business. Invalid requests are safely encoded, and unavailable or unauthorized businesses receive the API's 404 response.
+- Sequences requests and invalidates outstanding work during effect cleanup so stale responses cannot overwrite current data or loading/error state.
+
+### Technical Implementation
+
+- **`web/src/App.jsx`** connects the business hook to the dashboard and resolves the current route without substituting a default business for an invalid business route.
+- **`web/src/useBusiness.js`** manages loading, error, retry, and successful data state; it also sequences concurrent requests and invalidates them during cleanup.
+- **`web/src/client.js`** turns unsuccessful HTTP responses into API errors with friendly messages instead of exposing unknown internal error codes.
+- **`web/src/BusinessLoadState.jsx`** renders the loading and error views with their required text and wires the retry and dashboard navigation actions.
+- **`web/src/routes.js`** distinguishes business routes from the normal `/app` dashboard route and prevents invalid business paths from falling back to the first business.
+
+### Testing and Verification
+
+- Focused business loading, UI state, API error, and route tests: **14 passed**.
+- Complete automated test suite: **78 passed**.
+- Production build: **successful**.
+- `git diff --check`: **successful**.
+- Browser end-to-end testing and a separate type-check have not yet been performed.
+
 ## Deploy (the owner's call)
 
 Create the D1 database `founder`, put its id in `wrangler.toml`, set `SESSION_SECRET`, then run `bun run deploy`. It applies `schema.sql` to the remote database first (`bun run db:apply`, safe to repeat: every statement is `IF NOT EXISTS`) and then runs `bunx wrangler@4 deploy`. Do not deploy with `wrangler deploy` alone: a table added since the last deploy would be missing and its pages would answer 500. Add `https://founder.flisk.si` to login.flisk.si's allowed origins.

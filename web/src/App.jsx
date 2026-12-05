@@ -1,5 +1,7 @@
 import {call, money, nJobs, SPEND_LABEL} from './client.js';
 import {useBusiness} from './useBusiness.js';
+import {resolveBusinessRoute} from './routes.js';
+import BusinessLoadState from './BusinessLoadState.jsx';
 import EdgePanel from './EdgePanel.jsx';
 import {useCallback, useEffect, useRef, useState} from 'react';
 import {HStack, VStack} from '@astryxdesign/core/Layout';
@@ -450,7 +452,7 @@ function Business({id, onChange, onDeleted, businesses, go}) {
   const [drawer, setDrawer] = useState(''), [palette, setPalette] = useState(false);
   const [text, setText] = useState(''), [adding, setAdding] = useState(false), [doc, setDoc] = useState(null), inputRef = useRef(null), toast = useToast();
   const say = (body) => toast({body, autoHideDuration: 4000});
-  const {d, busy, load, run, act, start, stop, approve, yesAll: yesAllOf, setCap} = useBusiness(id, {say, onChange});
+  const {d, busy, loading, error, load, run, act, start, stop, approve, yesAll: yesAllOf, setCap} = useBusiness(id, {say, onChange});
   // The chat on the right is chat.flisk.si/embed. It takes the business as context, and a question to put in its box.
   const chatRef = useRef(null);
   const toChat = (msg) => chatRef.current?.contentWindow?.postMessage(msg, CHAT_ORIGIN);
@@ -472,7 +474,7 @@ function Business({id, onChange, onDeleted, businesses, go}) {
     {keys: 'mod+k', allowInInputs: true, onPress: () => setPalette((x) => !x)},
     {keys: '/', onPress: () => inputRef.current?.focus?.()},
   ]);
-  if (!d) return <div className="page"><Text color="secondary">Loading…</Text></div>;
+  if (!d) return <BusinessLoadState loading={loading} error={error} onRetry={load} onBack={() => go('/app')} />;
   const b = d.business, working = b.status === 'active' && d.work.some((w) => w.status === 'approved' || w.status === 'running');
   // Started but nothing queued: it is on and waiting for the next yes, not working.
   const [dot, label] = b.status === 'active' && !working ? ['neutral', 'Ready'] : STATUS[b.status] || STATUS.paused;
@@ -666,10 +668,9 @@ export default function App() {
   const go = (to) => { history.pushState(null, '', to); setP(to); };
   if (me === undefined) return <div className="page"><Text color="secondary">Loading…</Text></div>;
   if (!me) return <Landing />;
-  const bid = (p.match(/^\/app\/b\/([\w-]+)$/) || [])[1];
-  const firstId = me.businesses[0]?.id;
-  const shownId = bid || (p !== '/app/new' && p !== '/app/safety' ? firstId : '');
+  const {isBusinessRoute, businessId, shownId} = resolveBusinessRoute(p, me.businesses);
   const view = p === '/app/safety' ? <Safety />
+    : isBusinessRoute ? <Business key={p} id={businessId} businesses={me.businesses} go={go} onChange={loadMe} onDeleted={async () => { await loadMe(); go('/app'); }} />
     : shownId ? <Business key={shownId} id={shownId} businesses={me.businesses} go={go} onChange={loadMe} onDeleted={async () => { await loadMe(); go('/app'); }} />
     : <Onboard onCreated={async (id) => { await loadMe(); go('/app/b/' + id); }} />;
   // One thin bar instead of a side nav: with up to 3 businesses a sidebar is mostly empty space.
