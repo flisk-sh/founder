@@ -184,9 +184,14 @@ export async function api(req, env, url, me, now = Date.now()) {
       return json(201, w);
     }
     if (sub === '/unpublish' && m === 'POST') {
-      await env.DB.prepare('DELETE FROM sites WHERE business_id = ?').bind(b.id).run();
+      const wasRunning = await env.DB.prepare('SELECT 1 FROM experiments WHERE business_id = ? AND running = 1').bind(b.id).first();
+      await env.DB.batch([
+        env.DB.prepare('DELETE FROM sites WHERE business_id = ?').bind(b.id),
+        env.DB.prepare('UPDATE experiments SET running = 0, ended = ? WHERE business_id = ? AND running = 1').bind(now, b.id),
+      ]);
       await syncShortLink(env, b.name, false);
       await audit(env, b.id, me.id, 'unpublished', 'Web page taken offline.', now);
+      if (wasRunning) await audit(env, b.id, me.id, 'experiment', 'A/B test ended (page went offline).', now);
       return json(200, { ok: true });
     }
     if (sub === '/experiment' && m === 'POST') {
