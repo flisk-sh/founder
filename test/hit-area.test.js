@@ -37,11 +37,11 @@ describe('touch hit areas in the web app', () => {
     expect(19 + 2 * Number(ext[1])).toBeGreaterThanOrEqual(32);
   });
 
-  test('the new rules are in both copies of app.css', async () => {
+  test('the touch hit-area rules have one definition in app.css', async () => {
     const css = await cssText();
-    // app.css holds two copies of its rules; a rule changed in one must be changed in the other.
-    expect(css.split(POSITIONED).length - 1).toBe(2);
-    expect(css.split('@media (max-width:760px){\n  .astryx-button{min-width:40px;min-height:40px}').length - 1).toBe(2);
-    expect(css.split('.astryx-button,.astryx-collapsible-trigger{min-height:32px}').length - 1).toBe(2);
+    const phone = phoneRules(css);
+    expect(css.split(POSITIONED).length - 1).toBe(1);
+    expect(phone.match(/\.astryx-button\{[^}]*min-width:40px[^}]*min-height:40px/g)).toHaveLength(1);
+    expect(css.match(/\.astryx-button,\.astryx-collapsible-trigger\{min-height:32px\}/g)).toHaveLength(1);
   });
 });
