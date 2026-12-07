@@ -60,6 +60,14 @@ describe('privacy', () => {
       expect((await worker.fetch(new Request(`${O}/`, { headers: { cookie: bad } }), e)).status).toBe(200);
     }
   });
+  test('a failed sign-in clears the one-time state cookie', async () => {
+    const e = env();
+    const r = await worker.fetch(new Request(`${O}/auth/done?s=x`, { headers: { cookie: 'fdr_state=abc' } }), e);
+    expect(r.status).toBe(302);
+    expect(r.headers.get('location')).toBe('/?signin=failed');
+    const cleared = r.headers.getSetCookie().find((c) => c.startsWith('fdr_state='));
+    expect(cleared).toContain('Max-Age=0');
+  });
   test('dev login only on localhost', async () => {
     const r = await worker.fetch(new Request('https://founder.flisk.si/auth/dev?login=x'), env());
     expect(r.status).toBe(404); expect(r.headers.getSetCookie().length).toBe(0);
