@@ -60,6 +60,12 @@ const KIND_ICON = {engineering: BoltIcon, publish: BoltIcon, research: LightBulb
 // ---------- signed out ----------
 function Landing() {
   const signinFailed = typeof location !== 'undefined' && new URLSearchParams(location.search).get('signin') === 'failed';
+  useEffect(() => {
+    if (!signinFailed) return;
+    const url = new URL(location.href);
+    url.searchParams.delete('signin');
+    history.replaceState(null, '', url.pathname + url.search + url.hash);
+  }, [signinFailed]);
   const steps = [
     [LightBulbIcon, '1. Tell us about your business', 'A sentence is enough, like “a family pizzeria near the station”. You get a plan, a simple web page and the first jobs.'],
     [ShieldCheckIcon, '2. Say yes or no', 'Every job shows what it costs. Nothing is done, paid, sent or put online until you say yes.'],
