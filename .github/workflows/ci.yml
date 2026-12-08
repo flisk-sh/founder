@@ -22,8 +22,5 @@ jobs:
 
       - run: bun install --frozen-lockfile --ignore-scripts
 
-      - name: Lint
-        run: bun run lint || true
-
       - name: Test
-        run: bun test || true
+        run: bun test
