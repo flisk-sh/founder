@@ -53,7 +53,7 @@ const siteLabel = (name) => siteUrl(name).replace(/^https?:\/\//, '');
 // The short link's state from the server: on, off, taken (the name belongs to another flisk.si site) or error.
 const SHORT = {on: 'online', taken: 'not available for this name', error: 'could not be checked, try again later'};
 const shortNote = (site) => site?.published ? SHORT[site.short] || 'coming soon' : 'goes online with your page';
-const DID = {retry: 'Back in your list', unpublished: 'Taken offline', signup_removed: 'Email removed', created: 'Plan made', approved: 'You said yes', rejected: 'You said no', started: 'Started', stopped: 'Stopped', done: 'Done', failed: 'Did not work', running: 'Working on it', caps: 'Limits changed', settings: 'Details changed', proposed: 'New job suggested', deleted: 'Deleted'};
+const DID = {retry: 'Back in your list', unpublished: 'Taken offline', signup_removed: 'Email removed', created: 'Plan made', approved: 'You said yes', withdrawn: 'You took back your yes', rejected: 'You said no', started: 'Started', stopped: 'Stopped', done: 'Done', failed: 'Did not work', running: 'Working on it', caps: 'Limits changed', settings: 'Details changed', proposed: 'New job suggested', deleted: 'Deleted'};
 
 const KIND_ICON = {engineering: BoltIcon, publish: BoltIcon, research: LightBulbIcon, growth: ChartBarIcon, ops: ClipboardDocumentListIcon};
 
@@ -126,12 +126,12 @@ function TaskRow({w, act, ask}) {
   const [open, setOpen] = useState(false);
   const st = {proposed: null, approved: ['You said yes', 'blue'], running: ['Working…', 'blue'], done: ['Done', 'green'], failed: ['Did not work', 'red'], rejected: ['You said no', 'neutral'], cancelled: ['Stopped', 'neutral']}[w.status];
   const yes = () => act('/api/work/' + w.id + '/approve', 'POST', {hash: w.hash}, 'You said yes to “' + w.title + '”');
-  const no = () => act('/api/work/' + w.id + '/reject', 'POST', {}, 'You said no to “' + w.title + '”');
+  const no = () => act('/api/work/' + w.id + '/reject', 'POST', {}, w.status === 'approved' ? 'You took back your yes to “' + w.title + '”' : 'You said no to “' + w.title + '”');
   const now = () => act('/api/work/' + w.id + '/run', 'POST', {}, 'Done: ' + w.title);
   const again = () => act('/api/work/' + w.id + '/retry', 'POST', {}, '“' + w.title + '” is back in your list. Say yes to try again.');
   const items = [
     ...(w.status === 'proposed' ? [{label: 'Yes, do this', icon: CheckIcon, onClick: yes}, {label: 'No, skip it', icon: XMarkIcon, onClick: no}, {type: 'divider'}] : []),
-    ...(w.status === 'approved' ? [{label: 'Do it now', icon: PlayIcon, onClick: now}, {type: 'divider'}] : []),
+    ...(w.status === 'approved' ? [{label: 'Do it now', icon: PlayIcon, onClick: now}, {label: 'Take back my yes', icon: XMarkIcon, onClick: no}, {type: 'divider'}] : []),
     ...(w.status === 'failed' ? [{label: 'Try again', icon: PlayIcon, onClick: again}, {type: 'divider'}] : []),
     {label: 'Ask the assistant about it', icon: ChatBubbleOvalLeftIcon, onClick: () => ask('About the job “' + w.title + '”: ')},
     {label: open ? 'Hide details' : 'Show details', icon: InformationCircleIcon, onClick: () => setOpen(!open)},
@@ -155,7 +155,9 @@ function TaskRow({w, act, ask}) {
           {w.status === 'proposed' && <span className="task-act">
             <Button label="Yes" icon={ic(CheckIcon)} size="sm" variant="primary" onClick={yes} />
             <Button label="No" size="sm" variant="secondary" onClick={no} /></span>}
-          {w.status === 'approved' && <Button label="Do it now" size="sm" variant="secondary" icon={ic(PlayIcon)} onClick={now} />}
+          {w.status === 'approved' && <span className="task-act">
+            <Button label="Do it now" size="sm" variant="secondary" icon={ic(PlayIcon)} onClick={now} />
+            <Button label="Take back" size="sm" variant="ghost" onClick={no} /></span>}
           {w.status === 'failed' ? <span className="task-act"><Badge label={st[0]} variant={st[1]} /><Button label="Try again" size="sm" variant="secondary" onClick={again} /></span>
             : st && w.status !== 'approved' && <Badge label={st[0]} variant={st[1]} />}
         </div>
@@ -198,7 +200,7 @@ function Queue({d, act, run, ask, adding, setAdding}) {
       </div>
       {adding && <ProposeForm d={d} act={act} onDone={() => setAdding(false)} />}
       {waiting.map((w) => <TaskRow key={w.id} w={w} act={act} ask={ask} />)}
-      {queued.length > 0 && <div className="queue-sub">You said yes · starts when you press Start</div>}
+      {queued.length > 0 && <div className="queue-sub">You said yes · runs one at a time while the business is on</div>}
       {queued.map((w) => <TaskRow key={w.id} w={w} act={act} ask={ask} />)}
       {done.length > 0 && <div className="queue-sub">Done</div>}
       {done.map((w) => <TaskRow key={w.id} w={w} act={act} ask={ask} />)}

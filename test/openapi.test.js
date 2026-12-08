@@ -31,7 +31,7 @@ describe('openapi.json', () => {
 
   // A documented route that the router does not answer falls through to the 404 not_found; real ids make any such 404 a missing route.
   const ops = Object.entries(OPENAPI.paths).flatMap(([path, item]) => Object.keys(item).filter((k) => ['get', 'post', 'put', 'delete'].includes(k)).map((method) => [method, path]));
-  test('documents every API operation', () => expect(ops.length).toBe(20));
+  test('documents every API operation', () => expect(ops.length).toBe(21));
   for (const [method, path] of ops) {
     test(`${method.toUpperCase()} ${path} exists in the router`, async () => {
       const { e, a, id, work } = await setup();

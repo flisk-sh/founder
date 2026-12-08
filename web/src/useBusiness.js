@@ -69,20 +69,54 @@ export function useBusiness(id, {say, onChange}) {
   };
 
   const base = '/api/businesses/' + id;
+  // Runs approved jobs one at a time through /run-next, reloading after each. It does not set `busy`:
+  // STOP stays pressable the whole time, and the server cancels the job that is mid-call at its next write.
+  const pumping = useRef(false);
+  const pump = useCallback(async () => {
+    if (pumping.current) return;
+    pumping.current = true;
+    try {
+      for (;;) {
+        const current = resource.getSnapshot().data;
+        if (!current?.business || current.business.status !== 'active') break;
+        let j;
+        try { j = await call(base + '/run-next', 'POST', {}); }
+        catch (x) { sayRef.current(x.message); break; }
+        if (!j || j.status === 'idle' || j.status === 'cancelled') break;
+        await resource.load();
+        onChange();
+      }
+    } finally {
+      pumping.current = false;
+      await resource.load();
+      onChange();
+    }
+  }, [base, resource, onChange]);
+
+  // A page reloaded while jobs were queued picks the queue back up, once per mount.
+  const resumed = useRef(false);
+  useEffect(() => {
+    if (resumed.current || !d?.business || d.business.status !== 'active') return;
+    if (!(d.work || []).some((w) => w.status === 'approved')) return;
+    resumed.current = true;
+    pump();
+  }, [d, pump]);
+
   return {
-    d, busy, load, loadStatus, loadError, run, act,
-    start: () => act(base + '/start', 'POST', {}, 'Started'),
+    d, busy, load, loadStatus, loadError, run, act, pump,
+    start: async () => { if (await act(base + '/start', 'POST', {}, 'Started')) pump(); },
     stop: () => act(base + '/stop', 'POST', {}, 'Stopped. Nothing else will happen.'),
-    approve: (w) => act('/api/work/' + w.id + '/approve', 'POST', {hash: w.hash}, 'You said yes'),
+    approve: async (w) => { if (await act('/api/work/' + w.id + '/approve', 'POST', {hash: w.hash}, 'You said yes')) pump(); },
+    withdraw: (w) => act('/api/work/' + w.id + '/reject', 'POST', {}, 'You took back your yes to “' + w.title + '”'),
     // Stops at the first refusal, and says how many were already approved before it, so the owner knows what went through.
-    yesAll: (waiting) => run(async () => {
+    yesAll: async (waiting) => { await run(async () => {
       let done = 0;
       for (const w of waiting) {
         try { await call('/api/work/' + w.id + '/approve', 'POST', {hash: w.hash}); done += 1; } catch (x) {
           throw new Error(done ? `You said yes to ${nJobs(done)} of ${nJobs(waiting.length)}. The rest did not go through: ${x.message}` : x.message);
         }
       }
-    }, `You said yes to ${nJobs(waiting.length)}`),
+    }, `You said yes to ${nJobs(waiting.length)}`); pump(); },
     setCap: (k, v) => act(base + '/caps', 'PUT', {...d.caps, [k]: v}, `${SPEND_LABEL[k]} limit is now ${money(v)} a month`),
   };
 }

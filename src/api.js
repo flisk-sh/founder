@@ -2,7 +2,7 @@
 import { chat, onboard } from './brain.js';
 import { endExperiment, experimentStats, siteStats, startExperiment } from './site.js';
 import { syncShortLink } from './shortlink.js';
-import { approve, reject, retry, runNow, start, stop } from './lifecycle.js';
+import { approve, reject, retry, runNext, runNow, start, stop } from './lifecycle.js';
 import { audit, caps, own, spent } from './store.js';
 import { checkName, HOLD_MS, KINDS, SPEND, workHash } from './policy.js';
 
@@ -118,11 +118,18 @@ export async function api(req, env, url, me, now = Date.now()) {
     return json(201, { id: bid, name: n.name });
   }
 
-  let r = p.match(/^\/api\/businesses\/([\w-]+)(\/[a-z]+)?$/);
+  let r = p.match(/^\/api\/businesses\/([\w-]+)(\/[a-z-]+)?$/);
   if (r) {
     const b = await own(env, me.id, r[1]); if (!b) return err(404, 'not_found');
     const sub = r[2] || '';
     if (!sub && m === 'GET') {
+      // A job left 'running' by an interrupted request (refresh, deploy, crash) is failed after ten minutes,
+      // so its reservation is released and it can be retried instead of sitting in "Working…" forever.
+      const stale = now - 10 * 60 * 1000;
+      await env.DB.batch([
+        env.DB.prepare("INSERT INTO meter (business_id, kind, cost_usd, note, at) SELECT business_id, spend_kind, -cost_usd, 'released: interrupted', ? FROM work_items WHERE business_id = ? AND status = 'running' AND decided < ?").bind(now, b.id, stale),
+        env.DB.prepare("UPDATE work_items SET status = 'failed', result = '', verified = 'It stopped before finishing. Press Try again.', finished = ? WHERE business_id = ? AND status = 'running' AND decided < ?").bind(now, b.id, stale),
+      ]);
       const work = (await env.DB.prepare('SELECT * FROM work_items WHERE business_id = ? ORDER BY created DESC LIMIT 100').bind(b.id).all()).results;
       const log = (await env.DB.prepare('SELECT action, detail, at FROM audit WHERE business_id = ? ORDER BY at DESC LIMIT 100').bind(b.id).all()).results;
       const draft = await env.DB.prepare('SELECT data, offline FROM drafts WHERE business_id = ?').bind(b.id).first();
@@ -157,6 +164,7 @@ export async function api(req, env, url, me, now = Date.now()) {
       const out = await (sub === '/stop' ? stop : start)(env, me, b, now);
       return reply(out);
     }
+    if (sub === '/run-next' && m === 'POST') return reply(await runNext(env, me, b, now));
     if (sub === '/caps' && m === 'PUT') {
       const stmts = [];
       for (const k of SPEND) if (body[k] !== undefined) {

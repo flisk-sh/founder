@@ -126,9 +126,10 @@ describe('web page online', () => {
     return { e, a, id, w };
   }
   test('nothing is public until the owner approves the job', async () => {
-    const { e, a, w } = await online();
+    const { e, a, id, w } = await online();
     expect((await worker.fetch(new Request(`${O}/s/bakery`), e)).status).toBe(404);
-    expect((await (await req(e, a, `/api/work/${w.id}/approve`, 'POST', { hash: w.hash })).json()).status).toBe('done');
+    expect((await (await req(e, a, `/api/work/${w.id}/approve`, 'POST', { hash: w.hash })).json()).status).toBe('approved');
+    expect((await (await req(e, a, `/api/businesses/${id}/run-next`, 'POST', {})).json()).status).toBe('done');
     const r = await worker.fetch(new Request(`${O}/s/bakery`), e);
     expect(r.status).toBe(200);
     expect(await r.text()).toContain('name="email"');
@@ -136,6 +137,7 @@ describe('web page online', () => {
   test('sign-ups are saved once, bots and bad emails are not', async () => {
     const { e, a, id, w } = await online();
     await req(e, a, `/api/work/${w.id}/approve`, 'POST', { hash: w.hash });
+    await req(e, a, `/api/businesses/${id}/run-next`, 'POST', {});
     expect((await form(e, '/s/bakery/signup', { email: 'Ann@Example.com' })).status).toBe(303);
     await form(e, '/s/bakery/signup', { email: 'ann@example.com' });
     await form(e, '/s/bakery/signup', { email: 'bot@example.com', website: 'x' });
@@ -157,16 +159,19 @@ describe('web page online', () => {
   test('after taking it offline, asking the assistant to publish again puts it back online', async () => {
     const { e, a, id, w } = await online();
     await req(e, a, `/api/work/${w.id}/approve`, 'POST', { hash: w.hash });
+    await req(e, a, `/api/businesses/${id}/run-next`, 'POST', {});
     await req(e, a, `/api/businesses/${id}/unpublish`, 'POST', {});
     expect((await worker.fetch(new Request(`${O}/s/bakery`), e)).status).toBe(404);
     const chat = await (await req(e, a, `/api/businesses/${id}/chat`, 'POST', { text: 'Publish my web page again' })).json();
     expect(chat.proposed.title).toBe('Publish my web page again');
-    expect((await (await req(e, a, `/api/work/${chat.proposed.id}/approve`, 'POST', { hash: chat.proposed.hash })).json()).status).toBe('done');
+    expect((await (await req(e, a, `/api/work/${chat.proposed.id}/approve`, 'POST', { hash: chat.proposed.hash })).json()).status).toBe('approved');
+    expect((await (await req(e, a, `/api/businesses/${id}/run-next`, 'POST', {})).json()).status).toBe('done');
     expect((await worker.fetch(new Request(`${O}/s/bakery`), e)).status).toBe(200);
     // Taken offline again, then asked in plain words: "put my page online" must publish too, not run as a plain task.
     await req(e, a, `/api/businesses/${id}/unpublish`, 'POST', {});
     const again = await (await req(e, a, `/api/businesses/${id}/chat`, 'POST', { text: 'Please put my page online' })).json();
-    expect((await (await req(e, a, `/api/work/${again.proposed.id}/approve`, 'POST', { hash: again.proposed.hash })).json()).status).toBe('done');
+    expect((await (await req(e, a, `/api/work/${again.proposed.id}/approve`, 'POST', { hash: again.proposed.hash })).json()).status).toBe('approved');
+    expect((await (await req(e, a, `/api/businesses/${id}/run-next`, 'POST', {})).json()).status).toBe('done');
     expect((await worker.fetch(new Request(`${O}/s/bakery`), e)).status).toBe(200);
   });
 });
@@ -186,8 +191,8 @@ describe('chosen names', () => {
   });
 });
 
-describe('start runs the approved jobs', () => {
-  test('jobs said yes to while stopped run when Start is pressed', async () => {
+describe('start queues the approved jobs and the page runs them one at a time', () => {
+  test('Start returns at once, then /run-next runs the jobs said yes to', async () => {
     const { e, a, id } = await setup();
     const d0 = await (await req(e, a, `/api/businesses/${id}`)).json();
     await req(e, a, '/api/businesses/' + id + '/stop', 'POST', {});
@@ -197,11 +202,31 @@ describe('start runs the approved jobs', () => {
     const d = await (await req(e, a, `/api/businesses/${bid}`)).json();
     const w = d.work.find((x) => x.status === 'proposed');
     expect((await (await req(e, a, `/api/work/${w.id}/approve`, 'POST', { hash: w.hash })).json()).status).toBe('approved');
+    // Start does not run anything itself: it answers at once and leaves the job queued.
     const s = await (await req(e, a, `/api/businesses/${bid}/start`, 'POST', {})).json();
-    expect(s.ran).toBe(1);
+    expect(s.queued).toBe(1);
+    expect(s.ran).toBe(0);
+    const queued = await (await req(e, a, `/api/businesses/${bid}`)).json();
+    expect(queued.work.find((x) => x.id === w.id).status).toBe('approved');
+    // One call runs one job; the next call finds nothing left.
+    const one = await (await req(e, a, `/api/businesses/${bid}/run-next`, 'POST', {})).json();
+    expect(one.ran).toBe(1);
+    expect(['done', 'failed']).toContain(one.status);
     const after = await (await req(e, a, `/api/businesses/${bid}`)).json();
     expect(after.work.find((x) => x.id === w.id).status).not.toBe('approved');
+    expect((await (await req(e, a, `/api/businesses/${bid}/run-next`, 'POST', {})).json()).status).toBe('idle');
     expect(d0).toBeTruthy();
+  });
+
+  test('run-next refuses a business that is not started, and an approved job can be taken back', async () => {
+    const { e, a, id } = await setup();
+    const w = await (await req(e, a, `/api/businesses/${id}/work`, 'POST', { kind: 'research', title: 'Look around', body: 'List buyers.', cost_usd: 1 })).json();
+    expect((await (await req(e, a, `/api/work/${w.id}/approve`, 'POST', { hash: w.hash })).json()).status).toBe('approved');
+    expect((await req(e, a, `/api/businesses/${id}/run-next`, 'POST', {})).status).toBe(409);
+    expect((await (await req(e, a, `/api/work/${w.id}/reject`, 'POST', {})).json()).status).toBe('rejected');
+    const after = await (await req(e, a, `/api/businesses/${id}`)).json();
+    expect(after.work.find((x) => x.id === w.id).status).toBe('rejected');
+    expect(after.spent.llm).toBe(0);
   });
 });
 
@@ -214,7 +239,8 @@ describe('a job that did not work can be tried again', () => {
     const d = await (await req(e, a, `/api/businesses/${id}`)).json();
     // No model in tests, so a writing job fails.
     const w = d.work.find((x) => x.status === 'proposed' && !/web page online/i.test(x.title));
-    expect((await (await req(e, a, `/api/work/${w.id}/approve`, 'POST', { hash: w.hash })).json()).status).toBe('failed');
+    expect((await (await req(e, a, `/api/work/${w.id}/approve`, 'POST', { hash: w.hash })).json()).status).toBe('approved');
+    expect((await (await req(e, a, `/api/businesses/${id}/run-next`, 'POST', {})).json()).status).toBe('failed');
     expect((await req(e, b, `/api/work/${w.id}/retry`, 'POST', {})).status).toBe(404);
     expect((await (await req(e, a, `/api/work/${w.id}/retry`, 'POST', {})).json()).status).toBe('proposed');
     expect((await req(e, a, `/api/work/${w.id}/retry`, 'POST', {})).status).toBe(409);
@@ -222,7 +248,8 @@ describe('a job that did not work can be tried again', () => {
     expect(back.status).toBe('proposed');
     expect(back.result).toBeFalsy();
     // The same approval works again.
-    expect((await (await req(e, a, `/api/work/${w.id}/approve`, 'POST', { hash: back.hash })).json()).status).toBe('failed');
+    expect((await (await req(e, a, `/api/work/${w.id}/approve`, 'POST', { hash: back.hash })).json()).status).toBe('approved');
+    expect((await (await req(e, a, `/api/businesses/${id}/run-next`, 'POST', {})).json()).status).toBe('failed');
   });
 });
 
