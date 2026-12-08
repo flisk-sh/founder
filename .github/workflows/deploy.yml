@@ -42,6 +42,7 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
       - name: Sync INFERENCE_KEY Worker secret
+        if: ${{ secrets.FLISK_INFERENCE_KEY != '' }}
         run: printf '%s' "$FLISK_INFERENCE_KEY" | bunx wrangler@4 secret put INFERENCE_KEY
         env:
           FLISK_INFERENCE_KEY: ${{ secrets.FLISK_INFERENCE_KEY }}
