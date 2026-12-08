@@ -39,7 +39,7 @@ ${SAFETY}`;
 
 export async function onboard(env, idea) {
   const ans = await ask(env, [{ role: 'system', content: ONBOARD_SYSTEM }, { role: 'user', content: untrusted(idea, 500) }], { maxTokens: 1100 });
-  const j = ans ? firstJson(ans.text) : null;
+  const j = ans.ok ? firstJson(ans.text) : null;
   // A declined idea makes no business: the model says why in one sentence and the API shows it.
   if (typeof j?.refused === 'string' && j.refused.trim()) return { refused: true, reason: s(j.refused, 200) };
   const name = suggestName(idea);
@@ -122,7 +122,7 @@ export async function chat(env, b, tasks, history, text) {
   const asPublish = (p) => (publishAsk && p ? { ...p, kind: PUBLISH_KIND } : p);
   const msgs = [{ role: 'system', content: CHAT_SYSTEM(b, tasks) }, ...history.slice(-10).map((m) => ({ role: m.role, content: m.content })), { role: 'user', content: s(text, 1000) }];
   const ans = await ask(env, msgs, { maxTokens: 500 });
-  const said = interpretChat(ans?.text);
+  const said = ans.ok ? interpretChat(ans.text) : null;
   if (said) return { ...said, propose: asPublish(said.propose), offline: false };
   // Offline: the one useful thing without a model is turning the request into a proposed task.
   // "publish" and "put ... online" are how an owner asks to put the page back online after taking it offline.
@@ -142,16 +142,16 @@ const RUN_SYSTEM = (b) => `You work for "${b.name}" (${b.one_liner}). Do the tas
 Write for a non-technical owner in plain everyday words. Use short headings and lists. Say clearly what you could not check (you have no web access) instead of making facts up. Under 350 words.
 ${SAFETY}`;
 
+const TASK_FAILURE = {
+  'missing-key': 'Not done: no AI is set up on this server. Set INFERENCE_KEY (a key from inference.flisk.si, see scripts/dev.mjs for local dev), then try again. Nothing was spent.',
+  'key-rejected': 'The assistant could not finish because the AI key was not accepted. Ask the server owner to update it, then try again. Nothing was spent.',
+  unavailable: 'Not done: the assistant is not reachable right now. Try again in a few minutes. Nothing was spent.',
+};
+
 export async function runTask(env, b, w) {
   const builds = w.kind === 'engineering';
   const ans = await ask(env, [{ role: 'system', content: RUN_SYSTEM(b) }, { role: 'user', content: `${w.title}\n\n${w.body}` }], { maxTokens: 700 });
-  if (!ans) {
-    // Say which case it is: no AI set up on this server (fix the setup) or set up but unreachable right now (try again later).
-    const configured = Boolean(env.INFERENCE_KEY);
-    return { ok: false, result: '', verified: configured
-      ? 'Not done: the assistant is not reachable right now. Try again in a few minutes. Nothing was spent.'
-      : 'Not done: no AI is set up on this server. Set INFERENCE_KEY (a key from inference.flisk.si, see scripts/dev.mjs for local dev), then try again. Nothing was spent.' };
-  }
+  if (!ans.ok) return { ok: false, result: '', verified: TASK_FAILURE[ans.reason] };
   const verified = [
     'Written by the assistant. It cannot look things up online, so please check names, prices and numbers yourself.',
     builds ? 'Not put online yet: this is the plan for it.' : null,
@@ -175,7 +175,7 @@ const PLAYBOOK = [
 ];
 export async function nextJob(env, b, titles) {
   const ans = await ask(env, [{ role: 'system', content: NIGHT_SYSTEM(b, titles.slice(0, 20)) }, { role: 'user', content: 'What is the next job?' }], { maxTokens: 300 });
-  const t = ans ? cleanTask(firstJson(ans.text)) : null;
+  const t = ans.ok ? cleanTask(firstJson(ans.text)) : null;
   if (t && !titles.includes(t.title)) return t;
   return PLAYBOOK.find((p) => !titles.includes(p.title)) || null;
 }
