@@ -66,7 +66,7 @@ export async function stop(env, me, b, now) {
     env.DB.prepare("INSERT INTO meter (business_id, kind, cost_usd, note, at) SELECT business_id, spend_kind, -cost_usd, 'released: stop', decided FROM work_items WHERE business_id = ? AND status IN ('approved', 'running')").bind(b.id),
     // A job already running cannot be interrupted mid-call, but it is marked cancelled: when it finishes
     // it keeps 'cancelled' and releases its own reservation (see runApproved).
-    env.DB.prepare("UPDATE work_items SET status = 'cancelled', decided = ? WHERE business_id = ? AND status IN ('proposed', 'approved', 'running')").bind(now, b.id),
+    env.DB.prepare("UPDATE work_items SET status = 'cancelled', decided = ? WHERE business_id = ? AND status IN ('approved', 'running')").bind(now, b.id),
   ]);
   await audit(env, b.id, me.id, 'stopped', 'STOP pressed. All queued work cancelled.', now);
   return { status: 'stopped', ran: 0 };
