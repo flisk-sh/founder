@@ -93,12 +93,10 @@ export function useBusiness(id, {say, onChange}) {
     }
   }, [base, resource, onChange]);
 
-  // A page reloaded while jobs were queued picks the queue back up, once per mount.
-  const resumed = useRef(false);
+  // Whenever an active business has approved jobs (on reload, after Yes, or after Start), pump them.
   useEffect(() => {
-    if (resumed.current || !d?.business || d.business.status !== 'active') return;
+    if (!d?.business || d.business.status !== 'active') return;
     if (!(d.work || []).some((w) => w.status === 'approved')) return;
-    resumed.current = true;
     pump();
   }, [d, pump]);
 
