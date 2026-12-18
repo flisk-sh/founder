@@ -13,8 +13,27 @@ describe('favicon', () => {
     expect(await r.text()).toContain('<svg');
   });
 
+  test('/favicon.ico serves valid SVG colours, not percent-encoded fills', async () => {
+    const r = await worker.fetch(new Request(O + '/favicon.ico'), env());
+    const body = await r.text();
+    expect(body).toContain("fill='#2563eb'");
+    expect(body).toContain("fill='#ffffff'");
+    expect(body).not.toContain('%23');
+  });
+
   test('the cabinet page declares its own icon', async () => {
     const r = await worker.fetch(new Request(O + '/'), env());
     expect(await r.text()).toContain('<link rel="icon" href="data:image/svg+xml,');
+  });
+
+  test('the cabinet page icon link decodes to the same valid colours (no double encoding)', async () => {
+    const r = await worker.fetch(new Request(O + '/'), env());
+    const html = await r.text();
+    const m = html.match(/<link rel="icon" href="data:image\/svg\+xml,([^"]+)"/);
+    expect(m).not.toBeNull();
+    const decoded = decodeURIComponent(m[1]);
+    expect(decoded).toContain("fill='#2563eb'");
+    expect(decoded).toContain("fill='#ffffff'");
+    expect(html).not.toContain('%2523');
   });
 });
