@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import worker from '../src/index.js';
 import { d1 } from './d1.js';
 import { DEFAULT_CAPS, fitsCap } from '../src/policy.js';
-import { HOME_JS, HOME_JS_PATH, homeHtml } from '../src/home.js';
+import { HOME_JS, HOME_JS_PATH, RIBBON_DARK, RIBBON_LIGHT, RIBBON_SOFT, homeHtml } from '../src/home.js';
 
 const O = 'http://localhost';
 const env = () => ({ DB: d1(), SESSION_SECRET: 'test-secret', DEV_LOGIN: '1' });
@@ -88,5 +88,15 @@ describe('signed-out home page', () => {
     expect(html).toContain('/_app/');
     expect(html).toContain('noindex');
     expect(html).not.toContain('A helper that always asks first');
+  });
+
+  test('the backgrounds are inline images: no extra request, allowed by the page policy', () => {
+    const html = homeHtml();
+    for (const r of [RIBBON_LIGHT, RIBBON_SOFT, RIBBON_DARK]) {
+      expect(r.startsWith('url("data:image/svg+xml,')).toBe(true);
+      expect(html).toContain(r);
+      expect(decodeURIComponent(r)).not.toMatch(/<script|<image|href=/);
+    }
+    expect(html).not.toMatch(/url\(["']?https?:/);
   });
 });

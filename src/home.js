@@ -25,6 +25,21 @@ const LIMITS = [['Assistant', DEFAULT_CAPS.llm], ['Web page', DEFAULT_CAPS.infra
 const limit = ([name, cap]) => `<li><span>${name}</span><span class="bar" aria-hidden="true"><i></i></span><span class="lim">${cap ? 'used $0 of ' + usd(cap) : 'off'}</span></li>`;
 const GITHUB = 'Sign in with GitHub';
 
+// The background: a ribbon of columns, like the bars of a monthly spend chart. Plain SVG as a data URL (the page policy allows
+// data: images), made here so there is no extra request and nothing to cache. [top, middle, bottom] are the colours of the fade.
+const ribbon = (top, mid, bottom) => {
+  let bars = '';
+  for (let i = 0; i < 72; i++) {
+    const h = Math.round(165 + 85 * Math.sin(i * 0.28) + 50 * Math.sin(i * 0.11 + 1.3) + 22 * Math.sin(i * 0.9));
+    bars += `<rect x="${i * 25 + 3}" y="${400 - h}" width="19" height="${h}" rx="3"/>`;
+  }
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1800" height="400" viewBox="0 0 1800 400"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${top}"/><stop offset=".55" stop-color="${mid}"/><stop offset="1" stop-color="${bottom}"/></linearGradient></defs><g fill="url(#g)">${bars}</g></svg>`;
+  return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+};
+export const RIBBON_LIGHT = ribbon('#8fd3b0', '#d3ecdf', '#ffffff');
+export const RIBBON_SOFT = ribbon('#c4e5d3', '#e0efe7', '#f3f7f4');
+export const RIBBON_DARK = ribbon('#3fbf8e', '#14684b', '#0a3f2e');
+
 const CSS = `
 :root{--ink:#14181b;--muted:#4f5a63;--line:#e2e8e4;--soft:#f3f7f4;--accent:#0b6b4a;--accent-ink:#fff;--stop:#b42318;--r:14px}
 *{box-sizing:border-box}
@@ -43,14 +58,14 @@ h1,h2,h3{text-wrap:balance;margin:0;font-weight:500;letter-spacing:-.025em;line-
 .alert{margin:0 auto 24px;max-width:560px;text-align:left;padding:12px 16px;border-radius:12px;background:#fdf1ef;border:1px solid #f0c7c1;color:#7a1a10;font-size:15px}
 
 /* first screen */
-.hero{text-align:center;padding:56px 0 0;}
+.hero{text-align:center;padding:56px 0 0;background:${RIBBON_LIGHT} center 340px/1800px 700px repeat-x}
 .hero h1{font-size:clamp(38px,4.8vw,64px);max-width:12em;margin:0 auto;text-wrap:balance}
 .hero .sub{font-size:clamp(18px,1.6vw,21px);color:var(--muted);max-width:33em;margin:20px auto 0;text-wrap:balance}
 .cta{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:28px}
 .note{font-size:15px;color:var(--muted);max-width:36em;margin:16px auto 0;text-wrap:balance}
 
 /* the sample window */
-.stage{margin:44px auto 0;max-width:1020px;padding:28px;border-radius:28px;background:linear-gradient(180deg,#f3f9f5 0,#dcebe2 100%)}
+.stage{margin:44px auto 0;max-width:1020px;padding:28px;border-radius:28px;background:linear-gradient(180deg,#f3f9f5d9 0,#dcebe2e6 100%);backdrop-filter:blur(10px);box-shadow:0 1px 0 #fff inset}
 .win{background:#fff;border:1px solid var(--line);border-radius:var(--r);box-shadow:0 30px 60px -30px #0a3a2a66,0 2px 8px #0a3a2a14;text-align:left;max-width:940px;margin:0 auto;overflow:hidden}
 .win-top{display:flex;align-items:center;gap:10px;padding:14px 20px;border-bottom:1px solid var(--line);font-size:15px}
 .win-top b{font-weight:650}
@@ -105,7 +120,7 @@ h2{font-size:clamp(30px,3.6vw,46px)}
 .log{list-style:none;margin:0;padding:12px 20px 16px;border-top:1px solid var(--line);display:grid;gap:6px;font-size:14px;color:var(--muted)}
 .log li{display:flex;gap:12px}.log b{color:var(--ink);font-weight:600;min-width:104px}
 
-.controls{margin-top:128px;background:var(--soft);padding:120px 0}
+.controls{margin-top:128px;background:${RIBBON_SOFT} center bottom/1800px 320px repeat-x,var(--soft);padding:120px 0 200px}
 .controls h2{max-width:12em}
 .bento{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:20px;margin-top:56px}
 .cell{background:#fff;border:1px solid var(--line);border-radius:20px;padding:32px}
@@ -127,17 +142,22 @@ h2{font-size:clamp(30px,3.6vw,46px)}
 .today li:last-child{border-bottom:1px solid var(--line)}
 .today li b{color:var(--ink);font-weight:600}
 
-.final{text-align:center;padding:144px 0 120px}
+.final{padding:128px 0 112px}
+.final .panel{text-align:center;border-radius:28px;padding:96px 24px 220px;color:#fff;background:${RIBBON_DARK} center bottom/1800px 360px repeat-x,#0a3f2e}
 .final h2{max-width:12em;margin:0 auto}
-.final .lead{margin:18px auto 0}
+.final .lead{margin:18px auto 0;color:#d4e8de}
 .final .cta{margin-top:32px}
+.final .btn.primary{background:#fff;color:var(--accent)}.final .btn.primary:hover{background:#e6f2ec}
+.final .note{color:#bcd6ca}
+.final :focus-visible{outline-color:#fff}
 
 /* phone and tablet */
 @media (max-width:900px){
  section{padding-top:88px}.controls{margin-top:88px;padding:80px 0}
  .how,.today{grid-template-columns:1fr;gap:40px}.how-intro{position:static}
  .bento{grid-template-columns:1fr}.cell.big{grid-row:auto}.cell{padding:24px}
- .final{padding:96px 0 80px}
+ .final{padding:88px 0 72px}.final .panel{padding:64px 20px 160px;border-radius:22px;background-size:1400px 280px,auto}
+ .hero{background-size:1400px 480px;background-position:center 560px}
 }
 @media (max-width:640px){
  .wrap{padding:0 20px}
@@ -264,12 +284,12 @@ ${signinFailed ? '<p class="alert" role="alert"><b>Sign-in did not finish.</b> G
 <li><b>Not yet:</b> sending email, taking payments, running ads and building apps. It never posts or emails on its own.</li>
 </ul></div></section>
 
-<section class="final"><div class="wrap">
+<section class="final"><div class="wrap"><div class="panel">
 <h2>Try it with your own business</h2>
 <p class="lead">Free to try. Sign in with a free GitHub account, say what you run, and decide what happens next.</p>
 <div class="cta"><a class="btn primary" href="/auth/start">${GITHUB}</a></div>
 <p class="note">Signing in with email is coming soon.</p>
-</div></section>
+</div></div></section>
 </main>
 <script src="${HOME_JS_PATH}" defer></script>
 <script src="https://flisk.si/assets/footer.js" defer></script>
