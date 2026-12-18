@@ -15,7 +15,7 @@ const JOBS = [
 ];
 const ALL = JOBS.reduce((a, j) => a + j[2], 0);
 
-const job = ([title, body, cost], i) => `<li class="job" data-job data-cost="${cost}">
+const job = ([title, body, cost]) => `<li class="job" data-job data-cost="${cost}">
 <div class="job-text"><p class="job-title">${esc(title)}</p><p class="job-body">${esc(body)}</p></div>
 <p class="job-cost">up to ${usd(cost)}</p>
 <div class="job-act" data-act><button type="button" class="btn yes" data-yes aria-label="Yes, ${esc(title)}">Yes</button><button type="button" class="btn no" data-no aria-label="No, ${esc(title)}">No</button></div>
@@ -219,7 +219,7 @@ ${signinFailed ? '<p class="alert" role="alert"><b>Sign-in did not finish.</b> G
 <div class="win-top"><b>Mario's Pizza</b><span class="tag">Sample</span><span class="sp"></span><span class="url">A family pizzeria near the train station</span></div>
 <div class="stats"><div><small>Your goal</small><b>Customers</b><span>each week</span></div><div><small>Spent this month</small><b>$0</b><span>limit ${usd(Object.values(DEFAULT_CAPS).reduce((a, c) => a + c, 0))}</span></div><div><small>Jobs done</small><b>0</b><span>of ${JOBS.length}</span></div></div>
 <div class="q-head"><strong data-count aria-live="polite">${JOBS.length} jobs need your answer</strong><span class="sp"></span><button type="button" class="link" data-all>Yes to all (spend up to ${usd(ALL)})</button></div>
-<ul class="jobs">${JOBS.map(job).join('\n')}</ul>
+<ul class="jobs">${JOBS.map((j) => job(j)).join('\n')}</ul>
 <div class="win-foot"><span>A sample. Press Yes or No to try it. Nothing is sent or paid.</span><span class="sp" style="flex:1"></span><button type="button" class="link" data-reset hidden>Start again</button></div>
 </div></div>
 </div></div>
@@ -248,7 +248,7 @@ ${signinFailed ? '<p class="alert" role="alert"><b>Sign-in did not finish.</b> G
 <h2>You hold the controls</h2>
 <div class="bento">
 <div class="cell big"><h3>A monthly limit</h3><p>You set how much it may spend each month. A job that would go over the limit cannot start. A limit of 0 means never.</p>
-<ul class="limits">${LIMITS.map(limit).join('')}</ul></div>
+<ul class="limits">${LIMITS.map((l) => limit(l)).join('')}</ul></div>
 <div class="cell"><h3>One STOP button</h3><p>It stops the jobs you said yes to and frees their money. Nothing new starts until you start again.</p>
 <div class="stop"><span class="btn stopbtn" aria-hidden="true">STOP everything</span></div></div>
 <div class="cell"><h3>A list of everything</h3><p>Every yes, no and result is written down. You can download all of it as a file, or delete it for good.</p>
