@@ -89,6 +89,17 @@ describe('lifecycle', () => {
     ]);
   });
 
+  test('two concurrent approvals of the same job reserve cost only once (#126)', async () => {
+    const { env, me, now, b, w } = await world();
+    const [a, c] = await Promise.all([
+      approve(env, me, w, w.hash, now),
+      approve(env, me, w, w.hash, now),
+    ]);
+    expect([a, c].filter((r) => r.status === 'approved')).toHaveLength(1);
+    expect([a, c].filter((r) => r.error === 'already_decided')).toHaveLength(1);
+    expect((await spent(env, 'b1', now)).llm).toBe(0.2);
+  });
+
   test('stop leaves proposed jobs and real cost rows untouched', async () => {
     const { env, me, now, b } = await world();
     await env.DB.prepare('INSERT INTO meter (business_id, kind, cost_usd, note, at) VALUES (?, ?, ?, ?, ?)')
