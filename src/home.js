@@ -1,22 +1,19 @@
 // The signed-out home page of founder.flisk.si: plain HTML and CSS made here, so it loads fast, reads without JavaScript
 // and does not depend on the cabinet bundle (src/app.generated.js). Signed-in people get the cabinet (shell in index.js).
 // Every number on the page comes from policy.js, so a promise cannot drift away from what the code does.
-import { DEFAULT_CAPS } from './policy.js';
+import { DEFAULT_CAPS, PUBLISH_KIND } from './policy.js';
+import { offlineOnboard } from './brain.js';
 
 const usd = (n) => '$' + Number(n).toFixed(2).replace(/\.00$/, '');
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-// The first jobs of the offline plan in brain.js (offlineOnboard), as the cabinet shows them while they wait for an answer.
-const JOBS = [
-  ['Describe your best customers', 'Who they are, when they come, and where they hear about places like yours.', 0.5],
-  ['Look at 4 places people compare you with', 'Their prices, what guests praise and complain about, and what makes you different.', 0.5],
-  ['Write 3 posts for Facebook and Instagram', 'Only written for you. You read them and post them yourself.', 0.3],
-  ['Choose your first prices', 'A simple price list to start with, and why. Nothing is charged.', 0.2],
-];
+const SAMPLE_IDEA = 'A family pizzeria near the train station';
+// The plan the product itself drafts when no model is reachable (offlineOnboard in brain.js): the page shows it as it is, so the
+// sample cannot drift from the real result. The "put your page online" job is left out; the page says the web page is a draft.
+const PLAN = offlineOnboard(SAMPLE_IDEA);
+const JOBS = PLAN.tasks.filter((t) => t.kind !== PUBLISH_KIND).map((t) => [t.title, t.body, t.cost_usd]);
 const ALL = JOBS.reduce((a, j) => a + j[2], 0);
 const CAP_TOTAL = Object.values(DEFAULT_CAPS).reduce((a, c) => a + c, 0);
-const SAMPLE_IDEA = 'A family pizzeria near the train station';
-
 const job = ([title, body, cost]) => `<li class="job" data-job data-cost="${cost}">
 <div class="job-text"><p class="job-title">${esc(title)}</p><p class="job-body">${esc(body)}</p></div>
 <p class="job-cost">up to ${usd(cost)}</p>
@@ -72,6 +69,7 @@ h1,h2{margin:0;font-weight:600;letter-spacing:-.04em;line-height:1.03;text-wrap:
 .field{min-width:min(560px,100%);border:1px solid #cfd8d3;border-radius:14px;padding:18px 22px;font-size:22px;letter-spacing:-.02em;background:#fff;box-shadow:0 1px 2px #0001 inset;text-align:left}
 .field::after{content:"";display:inline-block;width:2px;height:1.1em;background:var(--accent);margin-left:2px;vertical-align:-.18em}
 .ask .btn{justify-self:center}
+.plan-text{padding:20px 22px 18px;border-bottom:1px solid var(--line)}.plan-text small{display:block;font-size:13px;color:var(--muted)}.plan-text p{font-size:18px;letter-spacing:-.015em;line-height:1.45;margin-top:4px;max-width:34em}
 .stats{display:grid;grid-template-columns:repeat(3,1fr);border-bottom:1px solid var(--line)}
 .stats>div{padding:14px 22px;border-right:1px solid var(--line)}.stats>div:last-child{border-right:0}
 .stats small{display:block;font-size:13px;color:var(--muted)}
@@ -200,7 +198,8 @@ ${signinFailed ? '<p class="alert" role="alert"><b>Sign-in did not finish.</b> G
 <div class="bar-top"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><b>Mario's Pizza<span class="tag">Sample</span></b><span></span></div>
 <div class="ask" data-ask><div class="field">${esc(SAMPLE_IDEA)}</div><button type="button" class="btn primary" data-make>Make my plan</button></div>
 <div data-plan>
-<div class="stats"><div><small>Your goal</small><b>Customers each week</b></div><div><small>Web page</small><b>Draft, not online</b></div><div><small>Spent this month</small><b>$0 of ${usd(CAP_TOTAL)}</b></div></div>
+<div class="plan-text"><small>Your plan</small><p>${esc(PLAN.vision)}</p></div>
+<div class="stats"><div><small>Your goal</small><b>${esc(PLAN.north_star)}</b></div><div><small>Web page</small><b>Draft, not online</b></div><div><small>Spent this month</small><b>$0 of ${usd(CAP_TOTAL)}</b></div></div>
 <div class="q-head"><strong data-count aria-live="polite">${JOBS.length} jobs need your answer</strong><span class="sp"></span><button type="button" class="link" data-all>Yes to all (spend up to ${usd(ALL)})</button></div>
 <ul class="jobs">${JOBS.map((j) => job(j)).join('\n')}</ul>
 </div>

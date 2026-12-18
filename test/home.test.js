@@ -83,6 +83,22 @@ describe('signed-out home page', () => {
     }
   });
 
+  test('the result of "Make my plan" shows the real plan: its description, goal and every job except publishing', async () => {
+    const { offlineOnboard } = await import('../src/brain.js');
+    const plan = offlineOnboard('A family pizzeria near the train station');
+    const html = homeHtml();
+    const t = strip(html);
+    expect(t).toContain(plan.vision);
+    expect(t).toContain(plan.north_star);
+    for (const task of plan.tasks) {
+      if (task.kind === 'publish') expect(t).not.toContain(task.title);
+      else expect(t).toContain(task.title);
+    }
+    // The plan is inside the part shown after the click, and the no-JavaScript style shows that same part.
+    expect(html.indexOf(plan.vision)).toBeGreaterThan(html.indexOf('data-plan>'));
+    expect(html).toContain('.win[data-step] [data-plan]{display:block!important}');
+  });
+
   test('the page script is served as its own cacheable file and is valid', async () => {
     expect(homeHtml()).toContain(`<script src="${HOME_JS_PATH}" defer></script>`);
     const r = await worker.fetch(new Request(O + HOME_JS_PATH), env());
