@@ -63,10 +63,14 @@ describe('lifecycle', () => {
     const rows = (await env.DB.prepare("SELECT note FROM meter WHERE note LIKE 'released%'").all()).results;
     expect(rows).toEqual([{ note: 'released: stop' }]);
   });
-  test('stop cancels queued work and approvals are then refused', async () => {
+  test('stop cancels queued work and leaves proposed work untouched while refusing approvals', async () => {
     const { env, me, now, b, w } = await world();
+    await approve(env, me, w, w.hash, now);
     await stop(env, me, b, now);
     expect(await status(env)).toBe('cancelled');
+    await env.DB.prepare("UPDATE work_items SET status = 'proposed', decided = NULL WHERE id = ?").bind(w.id).run();
+    await stop(env, me, b, now);
+    expect(await status(env)).toBe('proposed');
     expect((await approve(env, me, { ...w, status: 'proposed', b_status: 'stopped' }, w.hash, now)).error).toBe('business_stopped');
   });
   test('stop releases the money reserved for approved jobs, once', async () => {
