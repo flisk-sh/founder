@@ -53,7 +53,7 @@ const siteLabel = (name) => siteUrl(name).replace(/^https?:\/\//, '');
 // The short link's state from the server: on, off, taken (the name belongs to another flisk.si site) or error.
 const SHORT = {on: 'online', taken: 'not available for this name', error: 'could not be checked, try again later'};
 const shortNote = (site) => site?.published ? SHORT[site.short] || 'coming soon' : 'goes online with your page';
-const DID = {retry: 'Back in your list', unpublished: 'Taken offline', signup_removed: 'Email removed', created: 'Plan made', approved: 'You said yes', withdrawn: 'You took back your yes', rejected: 'You said no', started: 'Started', stopped: 'Stopped', done: 'Done', failed: 'Did not work', running: 'Working on it', caps: 'Limits changed', settings: 'Details changed', proposed: 'New job suggested', deleted: 'Deleted'};
+const DID = {retry: 'Back in your list', unpublished: 'Taken offline', signup_removed: 'Email removed', created: 'Plan made', approved: 'You said yes', withdrawn: 'You took back your yes', rejected: 'You said no', started: 'Started', stopped: 'Stopped', done: 'Done', failed: 'Did not work', running: 'Working on it', caps: 'Limits changed', settings: 'Details changed', proposed: 'New job suggested', deleted: 'Deleted', experiment: 'A/B test changed'};
 
 const KIND_ICON = {engineering: BoltIcon, publish: BoltIcon, research: LightBulbIcon, growth: ChartBarIcon, ops: ClipboardDocumentListIcon};
 
