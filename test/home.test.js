@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import worker from '../src/index.js';
 import { d1 } from './d1.js';
 import { DEFAULT_CAPS, fitsCap } from '../src/policy.js';
-import { HOME_JS, HOME_JS_PATH, RIBBON_DARK, RIBBON_LIGHT, RIBBON_SOFT, homeHtml } from '../src/home.js';
+import { HOME_JS, HOME_JS_PATH, RIBBON_DARK, RIBBON_LIGHT, homeHtml } from '../src/home.js';
 
 const O = 'http://localhost';
 const env = () => ({ DB: d1(), SESSION_SECRET: 'test-secret', DEV_LOGIN: '1' });
@@ -14,11 +14,11 @@ describe('signed-out home page', () => {
     const r = await worker.fetch(new Request(O + '/'), env());
     expect(r.status).toBe(200);
     const html = await text(r);
-    expect(html).toContain('<h1>A helper that always asks first</h1>');
+    expect(html).toContain('<h1>Your company, in one click</h1>');
     expect(html).toContain('href="/auth/start"');
     expect(html).toContain('Sign in with GitHub');
-    expect(strip(html)).toContain('you sign in with a free GitHub account');
-    expect(strip(html)).toContain('Email sign-in is coming soon');
+    expect(strip(html)).toContain('For now you sign in with GitHub');
+    expect(strip(html)).toContain('Sign-in with email is coming soon');
     // The cabinet bundle is not loaded for visitors who cannot use it yet.
     expect(html).not.toContain('/_app/');
     expect(html).toContain('<meta name="robots" content="index, follow">');
@@ -46,16 +46,28 @@ describe('signed-out home page', () => {
     expect(homeHtml()).not.toContain('role="alert"');
   });
 
-  test('every number about limits comes from the real defaults', () => {
+  test('the limit shown comes from the real defaults, and the promises match the code', () => {
     const t = strip(homeHtml()).replace(/\s+/g, ' ');
-    expect(t).toContain(`$${DEFAULT_CAPS.llm} a month`);
-    expect(t).toContain(`used $0 of $${DEFAULT_CAPS.infra}`);
-    expect(DEFAULT_CAPS.ads).toBe(0);
-    expect(DEFAULT_CAPS.mail).toBe(0);
-    expect(t).toContain('Advertising and emails start switched off');
-    // "A job that would go over the limit cannot start. A limit of 0 means never."
+    expect(t).toContain(`used $0 of $${DEFAULT_CAPS.llm}`);
+    // A job that would go over the limit cannot start, and a limit of 0 means never.
     expect(fitsCap('llm', DEFAULT_CAPS.llm + 1, {}, DEFAULT_CAPS).ok).toBe(false);
     expect(fitsCap('ads', 0.01, {}, DEFAULT_CAPS).ok).toBe(false);
+    expect(fitsCap('mail', 0.01, {}, DEFAULT_CAPS).ok).toBe(false);
+    expect(t).toContain('does not send email, take payments or run ads yet');
+  });
+
+  test('the page stays short: under 150 words outside the sample window', () => {
+    const html = homeHtml();
+    const out = html.slice(0, html.indexOf('<div class="stage">')) + html.slice(html.indexOf('<section class="dark">'));
+    const words = strip(out).split(/\s+/).filter(Boolean).length;
+    expect(words).toBeLessThan(150);
+  });
+
+  test('the sample asks first, then shows the plan, and shows the plan when JavaScript is off', () => {
+    const html = homeHtml();
+    expect(html).toContain('data-make>Make my plan</button>');
+    expect(html).toContain('data-step="ask"');
+    expect(html).toContain('<noscript><style>.win[data-step] [data-plan]{display:block!important}');
   });
 
   test('the sample jobs are the ones the offline plan really proposes', async () => {
@@ -87,12 +99,12 @@ describe('signed-out home page', () => {
     const html = await text(await worker.fetch(new Request(O + '/', { headers: { cookie: c } }), e));
     expect(html).toContain('/_app/');
     expect(html).toContain('noindex');
-    expect(html).not.toContain('A helper that always asks first');
+    expect(html).not.toContain('Your company, in one click');
   });
 
   test('the backgrounds are inline images: no extra request, allowed by the page policy', () => {
     const html = homeHtml();
-    for (const r of [RIBBON_LIGHT, RIBBON_SOFT, RIBBON_DARK]) {
+    for (const r of [RIBBON_LIGHT, RIBBON_DARK]) {
       expect(r.startsWith('url("data:image/svg+xml,')).toBe(true);
       expect(html).toContain(r);
       expect(decodeURIComponent(r)).not.toMatch(/<script|<image|href=/);
