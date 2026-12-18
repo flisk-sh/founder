@@ -57,7 +57,8 @@
     "workflow-checkout-safety": "block",
     "workflow-permissions": "block",
     "workflow-timeouts": "report",
-    "wrangler-observability": "report"
+    "wrangler-observability": "report",
+    "mcp-server": "report"
   },
   "status": "active",
   "owner": "@odykyi",
