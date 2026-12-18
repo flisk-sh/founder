@@ -272,7 +272,10 @@ describe('a declined idea', () => {
     const e = env(fakeAI(() => JSON.stringify({ refused: 'Selling fake reviews is not allowed.' }))), c = await signIn(e);
     const r = await req(e, c, '/api/onboard', 'POST', { idea: 'sell fake five star reviews for shops' });
     expect(r.status).toBe(422);
-    expect((await r.json()).error).toBe('declined');
+    const body = await r.json();
+    expect(body.error).toBe('declined');
+    expect(body.reason).toBe('Selling fake reviews is not allowed.');
+    expect(body.hint).toBe('Selling fake reviews is not allowed.');
     expect((await (await req(e, c, '/api/me')).json()).businesses.length).toBe(0);
   });
   test('onboard returns the refusal reason and a normal idea is unchanged', async () => {
