@@ -151,4 +151,20 @@ describe('only an explicit publish job puts the page online', () => {
     expect((await runApproved(env, me, 'w1', now)).status).toBe('done');
     expect(await sites(env)).toBe(1);
   });
+  test('migrating stored "Put your web page online" engineering jobs to publish kind (#104)', async () => {
+    const { readFileSync } = await import('node:fs');
+    const migration = readFileSync(new URL('../migrations/001-publish-kind.sql', import.meta.url), 'utf8');
+    const { env, me, now } = await approvedJob('engineering', 'Put your web page online');
+    await env.DB.prepare(
+      "INSERT INTO work_items (id, business_id, kind, title, body, spend_kind, cost_usd, status, hash, created) VALUES ('w2', 'b1', 'engineering', 'Other engineering task', 'body', 'ai', 0, 'proposed', 'h2', ?)",
+    ).bind(now).run();
+    await env.DB.prepare(migration).run();
+    await env.DB.prepare(migration).run(); // idempotent
+    const w1 = await env.DB.prepare("SELECT kind FROM work_items WHERE id = 'w1'").first();
+    const w2 = await env.DB.prepare("SELECT kind FROM work_items WHERE id = 'w2'").first();
+    expect(w1.kind).toBe(PUBLISH_KIND);
+    expect(w2.kind).toBe('engineering');
+    expect((await runApproved(env, me, 'w1', now)).status).toBe('done');
+    expect(await sites(env)).toBe(1);
+  });
 });
