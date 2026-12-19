@@ -58,7 +58,9 @@
     "workflow-permissions": "block",
     "workflow-timeouts": "report",
     "wrangler-observability": "report",
-    "mcp-server": "report"
+    "mcp-server": "report",
+    "os-command-path": "report",
+    "js-regex-backtracking": "report"
   },
   "status": "active",
   "owner": "@odykyi",
