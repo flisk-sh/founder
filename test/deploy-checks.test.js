@@ -25,6 +25,7 @@ describe('the live checks of the deploy workflow', () => {
   });
 
   test('the deploy goes through the shared safe-deploy action', () => {
-    expect(yml).toContain('uses: flisk-sh/.github/actions/safe-deploy@main');
+    // Pinned to a commit: the fleet job in flisk-sh/gel moves the pin when the action changes.
+    expect(yml).toMatch(/uses: flisk-sh\/\.github\/actions\/safe-deploy@[0-9a-f]{40}/);
   });
 });
