@@ -9,8 +9,6 @@ name: Deploy
 on:
   push:
     branches: [main]
-  repository_dispatch:
-    types: [deploy-token-rotated]
   workflow_dispatch:
     inputs:
       drill:
