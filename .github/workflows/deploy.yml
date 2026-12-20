@@ -1,6 +1,7 @@
 name: Deploy
 
-# Deploys the Worker after a merge to main, checks the live site (scripts/check-live.mjs) and rolls back by itself when the deploy broke it.
+# Deploys the Worker after a merge to main. The shared safe-deploy action checks the live site and rolls back by itself when the
+# deploy broke it (flisk-sh/.github, docs/adr/0001-release-and-rollback.md).
 # Runs in the `production` environment: CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID
 # are secrets of that environment (limited to main, with required reviewers), not repo or org secrets.
 # INFERENCE_KEY is copied from the org secret FLISK_INFERENCE_KEY on each deploy (never printed). SESSION_SECRET is a Worker
@@ -9,6 +10,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      drill:
+        description: Rehearse a rollback (deploy, then roll back)
+        type: boolean
+        default: false
   # flisk-sh/secrets starts this after it stores a new token (ADR-0028)
   repository_dispatch:
     types: [deploy-token-rotated]
@@ -39,51 +45,23 @@ jobs:
       - name: Test
         run: bun test
 
-      # What works now, and which version is live now: a rollback needs both.
-      - name: Check the live site before the deploy
-        id: before
-        continue-on-error: true
-        run: bun scripts/check-live.mjs
-        env:
-          CHECK_ATTEMPTS: '2'
-
-      - name: Note the version that is live now
-        id: live
-        continue-on-error: true
-        run: |
-          id=$(bunx wrangler@4 deployments status --name flisk-founder --json | bun -e 'const d = await Bun.stdin.json(); console.log([...d.versions].sort((a, b) => b.percentage - a.percentage)[0].version_id)')
-          echo "id=$id" >> "$GITHUB_OUTPUT"
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-
-      - name: Deploy
-        id: deploy
-        run: bunx wrangler@4 deploy
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-
-      - name: Sync INFERENCE_KEY Worker secret
-        run: printf '%s' "$FLISK_INFERENCE_KEY" | bunx wrangler@4 secret put INFERENCE_KEY
+      - name: Deploy, check and roll back if broken
+        uses: flisk-sh/.github/actions/safe-deploy@main
+        with:
+          url: https://founder.flisk.si
+          # test/deploy-checks.test.js runs these against the Worker, so a change of routes cannot cause a false rollback.
+          checks: |
+            / 200 href="/auth/start"
+            /openapi.json 200
+            /api/me 401
+            /s/no-such-page-check 404
+            /auth/start 302 https://login.flisk.si/
+          wrangler: bunx wrangler@4
+          deploy: |
+            bunx wrangler@4 deploy
+            printf '%s' "$FLISK_INFERENCE_KEY" | bunx wrangler@4 secret put INFERENCE_KEY
+          drill: ${{ inputs.drill || false }}
         env:
           FLISK_INFERENCE_KEY: ${{ secrets.FLISK_INFERENCE_KEY }}
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-
-      - name: Check the live site
-        id: after
-        if: ${{ !cancelled() && steps.deploy.outcome == 'success' }}
-        run: bun scripts/check-live.mjs
-
-      # Only when this deploy is what broke it: the site worked before and is broken now. The run stays red, so GitHub tells the owner.
-      - name: Roll back to the version that was live before
-        if: ${{ failure() && steps.after.outputs.result == 'broken' && steps.before.outputs.result == 'ok' && steps.live.outputs.id != '' }}
-        run: |
-          bunx wrangler@4 rollback "$PREVIOUS" --name flisk-founder --yes --message "automatic rollback: live check failed after $GITHUB_SHA"
-          echo "::error::The deploy broke the live site and was rolled back to $PREVIOUS."
-          bun scripts/check-live.mjs
-        env:
-          PREVIOUS: ${{ steps.live.outputs.id }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
