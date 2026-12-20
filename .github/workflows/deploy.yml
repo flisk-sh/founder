@@ -46,7 +46,7 @@ jobs:
         run: bun test
 
       - name: Deploy, check and roll back if broken
-        uses: flisk-sh/.github/actions/safe-deploy@72b0d873614fe6a918f9e5b9025a7320661fd190 # main
+        uses: flisk-sh/.github/actions/safe-deploy@72b0d873614fe6a918f9e5b9025a7320661fd190 # v1.5.0 (+72b0d87)
         with:
           url: https://founder.flisk.si
           # test/deploy-checks.test.js runs these against the Worker, so a change of routes cannot cause a false rollback.
