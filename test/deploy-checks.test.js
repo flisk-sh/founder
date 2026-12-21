@@ -4,7 +4,7 @@ import worker from '../src/index.js';
 import { d1 } from './d1.js';
 
 const yml = await Bun.file(new URL('../.github/workflows/deploy.yml', import.meta.url)).text();
-const block = yml.match(/\n {10}checks: \|\n((?: {12}.*\n)+)/)[1];
+const block = yml.match(/\n {6}checks: \|\n((?: {8}.*\n)+)/)[1];
 const checks = block.trim().split('\n').map((line) => line.trim().match(/^(\/\S*) (\d{3})(?: (.+))?$/).slice(1));
 const env = () => ({ DB: d1(), SESSION_SECRET: 'test-secret', LOGIN_PUBLIC_KEY: '' });
 const get = (e, path) => worker.fetch(new Request(`https://founder.flisk.si${path}`), e);
@@ -24,8 +24,16 @@ describe('the live checks of the deploy workflow', () => {
     expect(statuses.some((status, i) => status !== Number(checks[i][1]))).toBe(true);
   });
 
-  test('the deploy goes through the shared safe-deploy action', () => {
-    // Pinned to a commit: the fleet job in flisk-sh/gel moves the pin when the action changes.
-    expect(yml).toMatch(/uses: flisk-sh\/\.github\/actions\/safe-deploy@[0-9a-f]{40}/);
+  test('the deploy goes through the shared deploy-worker workflow, which runs safe-deploy', () => {
+    expect(yml).toMatch(/uses: flisk-sh\/\.github\/\.github\/workflows\/deploy-worker\.yml@/);
+    expect(yml).toMatch(/drill: \$\{\{ inputs\.drill \|\| false \}\}/);
+    expect(yml).toMatch(/database: false/);
+  });
+
+  test('INFERENCE_KEY is set after the deploy, from the org secret, never printed', () => {
+    const after = yml.slice(yml.indexOf('after_deploy: |'));
+    expect(after).toContain("printf '%s' \"$FLISK_INFERENCE_KEY\" | bunx wrangler@4 secret put INFERENCE_KEY");
+    expect(yml).toContain('after_deploy_secret_name: FLISK_INFERENCE_KEY');
+    expect(yml).toContain('AFTER_DEPLOY_SECRET: ${{ secrets.FLISK_INFERENCE_KEY }}');
   });
 });
