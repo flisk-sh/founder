@@ -59,7 +59,9 @@ jobs:
           wrangler: bunx wrangler@4
           deploy: |
             bunx wrangler@4 deploy
-            printf '%s' "$FLISK_INFERENCE_KEY" | bunx wrangler@4 secret put INFERENCE_KEY
+            if [ -n "$FLISK_INFERENCE_KEY" ]; then
+              printf '%s' "$FLISK_INFERENCE_KEY" | bunx wrangler@4 secret put INFERENCE_KEY
+            fi
           drill: ${{ inputs.drill || false }}
         env:
           FLISK_INFERENCE_KEY: ${{ secrets.FLISK_INFERENCE_KEY }}

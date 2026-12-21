@@ -99,5 +99,10 @@
   },
   "endowment": {
     "url": "https://founder.flisk.si/"
+  },
+  "deploy_delivered": {
+    "allow_skip": [
+      ".github/workflows/deploy.yml"
+    ]
   }
 }
