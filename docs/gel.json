@@ -96,5 +96,8 @@
   },
   "reasons": {
     "report": "A guard is report where the repo already held it advisory, where it needs a base, PR, history, account usage or a declaration this checkout cannot supply, or where it had findings on the day this file was written. Promote one to block when its findings are zero and CI should hold that line."
+  },
+  "endowment": {
+    "url": "https://founder.flisk.si/"
   }
 }
