@@ -25,7 +25,7 @@ describe('the live checks of the deploy workflow', () => {
   });
 
   test('the deploy goes through the shared deploy-worker workflow, which runs safe-deploy', () => {
-    expect(yml).toMatch(/uses: flisk-sh\/\.github\/\.github\/workflows\/deploy-worker\.yml@/);
+    expect(yml).toMatch(/uses: flisk-sh\/\.github\/\.github\/workflows\/deploy-worker\.yml@main$/m);
     expect(yml).toMatch(/drill: \$\{\{ inputs\.drill \|\| false \}\}/);
     expect(yml).toMatch(/database: false/);
   });
