@@ -36,7 +36,10 @@ test.each(cases)('a failed cabinet job reports %s without exposing provider deta
   env.INFERENCE_KEY = fixtureKey;
   const warn = spyOn(console, 'warn').mockImplementation(() => {});
   try {
-    const approved = await (await request(`/api/work/${job.id}/approve`, { hash: job.hash })).json();
+    // Approving only queues the job; the page then pulls it through /run, so the failure shows on the run.
+    const queued = await (await request(`/api/work/${job.id}/approve`, { hash: job.hash })).json();
+    expect(queued.status).toBe('approved');
+    const approved = await (await request(`/api/work/${job.id}/run`, {})).json();
     expect(approved.status).toBe('failed');
     const board = await (await request(`/api/businesses/${id}`)).json();
     const failed = board.work.find((w) => w.id === job.id);
