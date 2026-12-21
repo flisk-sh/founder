@@ -45,6 +45,8 @@ const ic = (I) => <Icon icon={I} size="sm" />;
 const plain = (t) => String(t || '').replace(/\s*\(up to [^)]*\)/, '');
 const ago = (t) => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' d ago'; };
 const path = () => location.pathname.replace(/\/+$/, '');
+// Says it was copied only when the browser really copied it.
+const copy = (text, done, say) => { navigator.clipboard?.writeText(text).then(() => say(done), () => say('Could not copy')); };
 const STATUS = {active: ['success', 'Working'], paused: ['neutral', 'Not started'], stopped: ['error', 'Stopped']};
 // What each logged action means, in plain words.
 // Live pages are at <name>.app.flisk.si; in local dev the same page is at <this host>/s/<name>.
@@ -452,7 +454,7 @@ function Chat({d, reload, text, setText, inputRef}) {
       </div>
 
       <form onSubmit={send} className="chat-in">
-        <TextArea ref={inputRef} label="Message your assistant" isLabelHidden value={text} onChange={setText} rows={2} placeholder="Ask your assistant anything…" onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } }} />
+        <TextArea ref={inputRef} label="Message your assistant" isLabelHidden value={text} onChange={setText} rows={2} placeholder="Ask your assistant anything…" onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void send(); } }} />
         <Button label="Send" variant="primary" type="submit" isDisabled={busy || !text.trim()} icon={ic(ArrowUpIcon)} />
       </form>
     </div>
@@ -491,7 +493,7 @@ function Business({id, onChange, onDeleted, businesses, go}) {
   const waiting = d.work.filter((w) => w.status === 'proposed'), done = d.jobs?.done ?? d.work.filter((w) => w.status === 'done').length, total = d.jobs?.total ?? d.work.length, failed = d.work.filter((w) => w.status === 'failed').length;
   const spent = Math.max(0, Object.values(d.spent).reduce((x, c) => x + c, 0)), limit = Object.values(d.caps).reduce((x, c) => x + c, 0);
   const yesAll = () => yesAllOf(waiting);
-  const copyAddr = () => { navigator.clipboard?.writeText(siteUrl(b.name)); say('Address copied'); };
+  const copyAddr = () => { copy(siteUrl(b.name), 'Address copied', say); };
   const download = () => { location.href = '/api/businesses/' + b.id + '/export'; };
   // The next useful thing to do, instead of a row of zeros.
   const next = b.status === 'stopped' ? 'Everything is stopped. Press Start when you want to go on.'
@@ -599,7 +601,7 @@ function Business({id, onChange, onDeleted, businesses, go}) {
             {!d.work.some((w) => w.result) && <li className="muted">Finished jobs appear here as documents you can read and copy.</li>}
           </ul>
           <div className="sec-h"><h3>People who want to hear from you</h3><span className="sub">{d.site?.signups.length || 0}</span>
-            {d.site?.signups.length > 0 && <button className="link" onClick={() => { navigator.clipboard?.writeText(d.site.signups.map((x) => x.email).join('\n')); say('Emails copied'); }}>Copy all</button>}</div>
+            {d.site?.signups.length > 0 && <button className="link" onClick={() => copy(d.site.signups.map((x) => x.email).join('\n'), 'Emails copied', say)}>Copy all</button>}</div>
           {d.site?.signups.length
             ? <table className="tbl"><tbody>{d.site.signups.slice(0, 6).map((x) => <tr key={x.email}><td>{x.email}</td><td><em>{ago(x.at)}</em></td><td><button className="link" aria-label={'Remove ' + x.email} onClick={() => call('/api/businesses/' + b.id + '/signups', 'DELETE', {email: x.email}).then(load)}>Remove</button></td></tr>)}</tbody></table>
             : <Text type="supporting" color="secondary">{d.site?.published ? 'When visitors leave their email on your page, it shows here.' : 'Once your page is online, visitors can leave their email and it shows here.'}</Text>}
@@ -635,7 +637,7 @@ function Business({id, onChange, onDeleted, businesses, go}) {
       </div>
       <Drawer isOpen={!!doc} onOpenChange={(o) => !o && setDoc(null)} label={doc?.title || 'Document'} side="end" width={640}>
         <DrawerHeader title={doc?.title || ''} onOpenChange={(o) => !o && setDoc(null)} hasDivider
-          endContent={<Button label="Copy" size="sm" variant="ghost" icon={ic(ClipboardIcon)} onClick={() => { navigator.clipboard?.writeText(doc?.body || ''); say('Copied'); }} />} />
+          endContent={<Button label="Copy" size="sm" variant="ghost" icon={ic(ClipboardIcon)} onClick={() => copy(doc?.body || '', 'Copied', say)} />} />
         <div style={{padding: 20}}><Markdown>{doc?.body || ''}</Markdown></div>
       </Drawer>
       <CommandPalette isOpen={palette} onOpenChange={setPalette} label="Search and do anything" searchSource={source} value="" emptySearchText="Nothing found. Try “yes”, “limit” or “page”."

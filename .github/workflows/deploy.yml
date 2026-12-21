@@ -1,6 +1,8 @@
 name: Deploy
 
-# Deploys the Worker after a merge to main. Runs in the `production` environment: CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID
+# Deploys the Worker after a merge to main. The shared safe-deploy action checks the live site and rolls back by itself when the
+# deploy broke it (flisk-sh/.github, docs/adr/0001-release-and-rollback.md).
+# Runs in the `production` environment: CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID
 # are secrets of that environment (limited to main, with required reviewers), not repo or org secrets.
 # INFERENCE_KEY is copied from the org secret FLISK_INFERENCE_KEY on each deploy (never printed). SESSION_SECRET is a Worker
 # secret set once by hand with `wrangler secret put SESSION_SECRET`.
@@ -8,6 +10,14 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      drill:
+        description: Rehearse a rollback (deploy, then roll back)
+        type: boolean
+        default: false
+  # flisk-sh/secrets starts this after it stores a new token (ADR-0028)
+  repository_dispatch:
+    types: [deploy-token-rotated]
 
 permissions:
   contents: read
@@ -19,7 +29,7 @@ concurrency:
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     environment: production
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -35,14 +45,22 @@ jobs:
       - name: Test
         run: bun test
 
-      - name: Deploy
-        run: bunx wrangler@4 deploy
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-
-      - name: Sync INFERENCE_KEY Worker secret
-        run: printf '%s' "$FLISK_INFERENCE_KEY" | bunx wrangler@4 secret put INFERENCE_KEY
+      - name: Deploy, check and roll back if broken
+        uses: flisk-sh/.github/actions/safe-deploy@72b0d873614fe6a918f9e5b9025a7320661fd190 # v1.5.0 (+72b0d87)
+        with:
+          url: https://founder.flisk.si
+          # test/deploy-checks.test.js runs these against the Worker, so a change of routes cannot cause a false rollback.
+          checks: |
+            / 200 href="/auth/start"
+            /openapi.json 200
+            /api/me 401
+            /s/no-such-page-check 404
+            /auth/start 302 https://login.flisk.si/
+          wrangler: bunx wrangler@4
+          deploy: |
+            bunx wrangler@4 deploy
+            printf '%s' "$FLISK_INFERENCE_KEY" | bunx wrangler@4 secret put INFERENCE_KEY
+          drill: ${{ inputs.drill || false }}
         env:
           FLISK_INFERENCE_KEY: ${{ secrets.FLISK_INFERENCE_KEY }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
