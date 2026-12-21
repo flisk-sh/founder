@@ -66,7 +66,7 @@ export async function stop(env, me, b, now) {
     env.DB.prepare("INSERT INTO meter (business_id, kind, cost_usd, note, at) SELECT business_id, spend_kind, -cost_usd, 'released: stop', decided FROM work_items WHERE business_id = ? AND status IN ('approved', 'running')").bind(b.id),
     // A job already running cannot be interrupted mid-call, but it is marked cancelled: when it finishes
     // it keeps 'cancelled' and releases its own reservation (see runApproved).
-    env.DB.prepare("UPDATE work_items SET status = 'cancelled', decided = ? WHERE business_id = ? AND status IN ('proposed', 'approved', 'running')").bind(now, b.id),
+    env.DB.prepare("UPDATE work_items SET status = 'cancelled', decided = ? WHERE business_id = ? AND status IN ('approved', 'running')").bind(now, b.id),
   ]);
   await audit(env, b.id, me.id, 'stopped', 'STOP pressed. All queued work cancelled.', now);
   return { status: 'stopped', ran: 0 };
@@ -102,9 +102,10 @@ export async function approve(env, me, w, hash, now) {
   if (w.b_status === 'stopped') return refuse(409, 'business_stopped');
   const fit = fitsCap(w.spend_kind, w.cost_usd, await spent(env, w.business_id, now), await caps(env, w.business_id));
   if (!fit.ok) return refuse(402, 'over_cap', fit);
-  // The approved amount is reserved at once, so two approvals cannot together pass the cap.
-  await env.DB.batch([env.DB.prepare("UPDATE work_items SET status = 'approved', decided = ? WHERE id = ? AND status = 'proposed'").bind(now, w.id),
-    env.DB.prepare('INSERT INTO meter (business_id, kind, cost_usd, note, at) VALUES (?, ?, ?, ?, ?)').bind(w.business_id, w.spend_kind, w.cost_usd, `reserved: ${w.title}`, now)]);
+  // Claim the row conditionally first so two concurrent approvals cannot both reserve spend in meter.
+  const upd = await env.DB.prepare("UPDATE work_items SET status = 'approved', decided = ? WHERE id = ? AND status = 'proposed'").bind(now, w.id).run();
+  if (!(upd.changes ?? upd.meta?.changes)) return refuse(409, 'already_decided');
+  await env.DB.prepare('INSERT INTO meter (business_id, kind, cost_usd, note, at) VALUES (?, ?, ?, ?, ?)').bind(w.business_id, w.spend_kind, w.cost_usd, `reserved: ${w.title}`, now).run();
   await audit(env, w.business_id, me.id, 'approved', `${w.title} (up to $${w.cost_usd} ${w.spend_kind}, hash ${w.hash.slice(0, 12)})`, now);
   // Queued either way: the page pulls it through /run-next while the business is on, so STOP can land
   // in between jobs and an approval is never an invisible 85-second request.

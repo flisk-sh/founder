@@ -68,7 +68,17 @@
     "workflow-job-permissions": "report",
     "bidi-chars": "report",
     "html-sanitization": "report",
-    "privacy-page": "report"
+    "privacy-page": "report",
+    "hardcoded-ip": "report",
+    "shell-install-scripts": "report",
+    "cleartext-url": "report",
+    "insecure-random": "report",
+    "docker-env-secret": "report",
+    "public-tmp-dir": "report",
+    "sri-integrity": "report",
+    "docker-pip-binary": "report",
+    "vite-client-types": "report",
+    "endowment": "report"
   },
   "status": "active",
   "owner": "@odykyi",
@@ -86,6 +96,9 @@
   },
   "reasons": {
     "report": "A guard is report where the repo already held it advisory, where it needs a base, PR, history, account usage or a declaration this checkout cannot supply, or where it had findings on the day this file was written. Promote one to block when its findings are zero and CI should hold that line."
+  },
+  "endowment": {
+    "url": "https://founder.flisk.si/"
   },
   "deploy_delivered": {
     "allow_skip": [

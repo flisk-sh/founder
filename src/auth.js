@@ -36,8 +36,12 @@ export async function authRoute(req, env, url, now = Date.now()) {
   }
   if (p === '/auth/done') {
     const s = url.searchParams.get('s') || '', st = cookieOf(req, STATE);
-    const who = st && eq(s, st) ? await verifyLoginToken(url.searchParams.get('flisk_token'), env.LOGIN_PUBLIC_KEY, origin, now) : null;
-    if (!who) return new Response(null, { status: 302, headers: { location: '/?signin=failed' } });
+    const stateOk = !!(st && eq(s, st));
+    const who = stateOk ? await verifyLoginToken(url.searchParams.get('flisk_token'), env.LOGIN_PUBLIC_KEY, origin, now) : null;
+    if (!who) {
+      console.warn('signin_failed', stateOk ? 'token_invalid' : 'state_mismatch');
+      return new Response(null, { status: 302, headers: { location: '/?signin=failed', 'set-cookie': cookie(STATE, '', 0) } });
+    }
     return finish(env, { id: `gh_${who.id}`, login: who.login }, now);
   }
   // Local development only: never on a real host, and only when DEV_LOGIN is set.
