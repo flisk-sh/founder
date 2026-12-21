@@ -40,7 +40,7 @@ export const HINTS = {
 };
 const FALLBACK_HINT = 'The request was refused; check the error code and try again.';
 // An error body: the 'error' value is unchanged; 'code' repeats it in the stable machine-readable form.
-export const apiError = (status, code, extra = {}) => json(status, { ...extra, error: code, code, hint: HINTS[code] ?? FALLBACK_HINT });
+export const apiError = (status, code, extra = {}) => json(status, { ...extra, error: code, code, hint: extra.hint ?? HINTS[code] ?? FALLBACK_HINT });
 const err = (status, code) => apiError(status, code);
 // A lifecycle result is either the body to send, or { http, error, ... } for a refusal.
 const reply = ({ http, ...rest }) => (rest.error ? apiError(http, rest.error, rest) : json(200, rest));
@@ -67,7 +67,7 @@ export async function api(req, env, url, me, now = Date.now()) {
     const count = await env.DB.prepare('SELECT COUNT(*) AS c FROM businesses WHERE user_id = ?').bind(me.id).first();
     if (count.c >= 3) return err(400, 'limit_reached');
     const d = await onboard(env, idea);
-    if (d.refused) return err(422, 'declined');
+    if (d.refused) return apiError(422, 'declined', d.reason ? { hint: d.reason, reason: d.reason } : {});
     let base = body.name ? checkName(body.name) : checkName(d.name);
     if (base.error && body.name) return err(400, base.error);
     if (body.name) {
