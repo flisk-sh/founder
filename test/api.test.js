@@ -118,6 +118,8 @@ describe('data', () => {
   test('pages carry strict security headers', async () => {
     const r = await worker.fetch(new Request(`${O}/`), env());
     expect(r.headers.get('content-security-policy')).toContain("frame-ancestors 'self' https://analytics.flisk.si");
+    expect(r.headers.get('content-security-policy')).toMatch(/font-src [^;]*https:\/\/flisk\.si/); // the shared bar's fonts
+    expect(r.headers.get('content-security-policy')).not.toMatch(/fonts\.(googleapis|gstatic)\.com/);
     expect(r.headers.get('x-frame-options')).toBeNull();
   });
 });
