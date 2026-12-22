@@ -111,7 +111,7 @@ describe('signed-out home page', () => {
 
   test('signed-in people still get the cabinet at /', async () => {
     const e = env();
-    const c = (await worker.fetch(new Request(O + '/auth/dev?login=alice'), e)).headers.getSetCookie().find((x) => x.startsWith('fdr_s=')).split(';')[0];
+    const c = (await worker.fetch(new Request(O + '/auth/dev?login=alice'), e)).headers.getSetCookie().find((x) => x.startsWith('flisk_founder=')).split(';')[0];
     const html = await text(await worker.fetch(new Request(O + '/', { headers: { cookie: c } }), e));
     expect(html).toContain('/_app/');
     expect(html).toContain('noindex');

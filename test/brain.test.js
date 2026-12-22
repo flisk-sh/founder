@@ -10,7 +10,7 @@ const fakeAI = (reply) => ({ fetch: async (_u, o) => new Response(JSON.stringify
 const env = (ai) => ({ DB: d1(), SESSION_SECRET: 's', DEV_LOGIN: '1', ...(ai ? { INFERENCE: ai, INFERENCE_KEY: 'k' } : {}) });
 async function signIn(e, login = 'alice') {
   const r = await worker.fetch(new Request(`${O}/auth/dev?login=${login}`), e);
-  return r.headers.getSetCookie().find((c) => c.startsWith('fdr_s=')).split(';')[0];
+  return r.headers.getSetCookie().find((c) => c.startsWith('flisk_founder=')).split(';')[0];
 }
 const req = (e, c, path, method = 'GET', body) => worker.fetch(new Request(O + path, { method, headers: { cookie: c, origin: O, ...(body ? { 'content-type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined }), e);
 
