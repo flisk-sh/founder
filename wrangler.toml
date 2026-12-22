@@ -12,6 +12,10 @@ routes = [
   { pattern = "app.flisk.si", custom_domain = true },
 ]
 
+# Static files are answered by Cloudflare itself and do not count as Worker requests.
+[assets]
+directory = "./public"
+
 [vars]
 # Short links (src/shortlink.js) also need the secret CF_API_TOKEN: Account Workers Scripts Edit, Zone flisk.si DNS Edit + Zone Read.
 CF_ACCOUNT_ID = "c915f3c6b9723a048ba92206a8fe62fd"
