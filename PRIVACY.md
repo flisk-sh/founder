@@ -1,6 +1,6 @@
 # Privacy
 
-<!-- gel:privacy facts=55ad99f5 -->
+<!-- gel:privacy facts=e54ac4c4 -->
 
 This page says what this app stores and who it talks to. GEL wrote it from what the code does, so it only lists what the code shows.
 
@@ -10,7 +10,10 @@ Not found in the code.
 
 ## Cookies
 
-The app sets these cookies: `fdr_s`, `fdr_state`.
+The app sets these cookies:
+
+- `fdr_s`: kept for 14 days
+- `fdr_state`: kept for 600 seconds
 
 ## Other services
 
@@ -32,4 +35,4 @@ Sign-in goes through login.flisk.si (GitHub).
 
 Questions or a request to remove your data: open an issue at https://github.com/flisk-sh/founder/issues.
 
-Last generated: 2026-12-20
+Last generated: 2026-12-22
