@@ -1,19 +1,33 @@
 # Privacy
 
-<!-- gel:privacy facts=e54ac4c4 -->
+<!-- gel:privacy facts=94712b8e -->
 
-This page says what this app stores and who it talks to. GEL wrote it from what the code does, so it only lists what the code shows.
+This page says what this app stores and who it talks to. GEL wrote it from what the code does, so it only lists what the code shows. Where GEL could not read a fact, the page says so.
 
 ## What is stored
 
-Not found in the code.
+The database holds these tables and fields:
+
+- `audit`: action, at, business_id, detail, user_id
+- `businesses`: created, id, idea, name, north_star, one_liner, status, user_id, vision
+- `caps`: business_id, kind, monthly_usd
+- `drafts`: business_id, data, offline, updated
+- `exp_counts`: business_id, signups, variant, visits
+- `experiments`: b_data, business_id, ended, running, started, winner
+- `messages`: at, business_id, content, role
+- `meter`: at, business_id, cost_usd, kind, note
+- `name_holds`: name, until
+- `signups`: at, business_id, email
+- `sites`: business_id, data, published
+- `users`: created, id, login
+- `visits`: business_id, day, n
+- `work_items`: body, business_id, cost_usd, created, decided, finished, hash, id, kind, result, source, spend_kind, status, title, verified
 
 ## Cookies
 
-The app sets these cookies:
+The app sets this cookie:
 
-- `__Host-flisk_founder`: keeps you signed in, for 14 days
-- `__Host-flisk_founder_state`: protects the sign-in and remembers the page to open after it, for 600 seconds
+- `__Host-flisk_founder`: GEL could not read how long it is kept
 
 ## Other services
 
@@ -25,7 +39,7 @@ The code calls or loads these hosts:
 
 ## Signing in
 
-Sign-in goes through login.flisk.si, which uses github.com (GitHub). Everyone who had signed in before has to sign in once more.
+Sign-in goes through login.flisk.si (GitHub).
 
 ## What is public
 

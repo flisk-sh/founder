@@ -1,0 +1,43 @@
+<!doctype html>
+<!-- gel:privacy-page source=f3016927 -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Privacy</title>
+<meta name="description" content="What this site stores, which services it uses and how to ask for removal.">
+<style>
+:root{color-scheme:light dark;--bg:#fff;--fg:#1a1a1a;--mute:#5c5c5c;--line:#d9d9d9;--link:#0b57d0}
+@media (prefers-color-scheme:dark){:root{--bg:#111;--fg:#ececec;--mute:#a0a0a0;--line:#333;--link:#8ab4f8}}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main,footer{max-width:46rem;margin:0 auto;padding:1.5rem 16px}
+h1,h2,h3{line-height:1.25}code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.92em;background:rgba(127,127,127,.15);padding:0 .25em;border-radius:3px}
+a{color:var(--link)}table{border-collapse:collapse;width:100%;display:block;overflow-x:auto}th,td{border:1px solid var(--line);padding:.4rem .6rem;text-align:left}
+footer{border-top:1px solid var(--line);color:var(--mute);font-size:.9rem}
+</style>
+</head>
+<body>
+<main>
+<h1>Privacy</h1>
+<p>This page says what this app stores and who it talks to. GEL wrote it from what the code does, so it only lists what the code shows. Where GEL could not read a fact, the page says so.</p>
+<h2>What is stored</h2>
+<p>The database holds these tables and fields:</p>
+<ul><li><code>audit</code>: action, at, business_id, detail, user_id</li><li><code>businesses</code>: created, id, idea, name, north_star, one_liner, status, user_id, vision</li><li><code>caps</code>: business_id, kind, monthly_usd</li><li><code>drafts</code>: business_id, data, offline, updated</li><li><code>exp_counts</code>: business_id, signups, variant, visits</li><li><code>experiments</code>: b_data, business_id, ended, running, started, winner</li><li><code>messages</code>: at, business_id, content, role</li><li><code>meter</code>: at, business_id, cost_usd, kind, note</li><li><code>name_holds</code>: name, until</li><li><code>signups</code>: at, business_id, email</li><li><code>sites</code>: business_id, data, published</li><li><code>users</code>: created, id, login</li><li><code>visits</code>: business_id, day, n</li><li><code>work_items</code>: body, business_id, cost_usd, created, decided, finished, hash, id, kind, result, source, spend_kind, status, title, verified</li></ul>
+<h2>Cookies</h2>
+<p>The app sets this cookie:</p>
+<ul><li><code>__Host-flisk_founder</code>: GEL could not read how long it is kept</li></ul>
+<h2>Other services</h2>
+<p>The code calls or loads these hosts:</p>
+<ul><li>analytics.flisk.si</li><li>flisk.sh (a script: flisk.sh/a.js)</li><li>flisk.si (a script: flisk.si/assets/bar.js, flisk.si/assets/footer.js)</li></ul>
+<h2>Signing in</h2>
+<p>Sign-in goes through login.flisk.si (GitHub).</p>
+<h2>What is public</h2>
+<ul><li>No origin check: the page sends no referrer, so browsers post with Origin: null, and a public sign-up form has nothing to protect.</li></ul>
+<h2>Contact</h2>
+<p>Questions or a request to remove your data: open an issue at <a href="https://github.com/flisk-sh/founder/issues">https://github.com/flisk-sh/founder/issues</a>.</p>
+<p>Last generated: 2026-12-22</p>
+<p>The same notice for every Flisk product, and the terms: <a href="https://flisk.si/privacy/">flisk.si/privacy</a>, <a href="https://flisk.si/terms/">flisk.si/terms</a>.</p>
+</main>
+<footer><a href="/privacy">Privacy</a> · <a href="https://flisk.si/terms/">Terms</a></footer>
+</body>
+</html>
