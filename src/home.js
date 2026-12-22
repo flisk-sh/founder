@@ -175,7 +175,6 @@ export const HOME_JS_PATH = `/_home/home.${hash(HOME_JS)}.js`;
 export const homeAsset = (path) => path === HOME_JS_PATH
   ? new Response(HOME_JS, { headers: { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'public, max-age=31536000, immutable' } }) : null;
 
-const FAV = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='#0b6b4a'/><text x='16' y='23' font-family='system-ui,sans-serif' font-size='20' font-weight='700' text-anchor='middle' fill='#ffffff'>F</text></svg>";
 const TITLE = 'Founder: your company, in one click';
 const DESC = 'Say what you run. Founder drafts a plan, a web page and your first jobs. It does only the jobs you say yes to, within a monthly limit, and one STOP button halts it.';
 
@@ -183,7 +182,7 @@ export function homeHtml({ signinFailed = false } = {}) {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><script defer data-domain="founder.flisk.si" src="https://flisk.sh/a.js"></script>
 <title>${esc(TITLE)}</title><meta name="description" content="${esc(DESC)}"><meta name="theme-color" content="#ffffff"><link rel="canonical" href="https://founder.flisk.si/">
 <meta property="og:type" content="website"><meta property="og:site_name" content="Founder"><meta property="og:title" content="${esc(TITLE)}"><meta property="og:description" content="${esc(DESC)}"><meta property="og:url" content="https://founder.flisk.si/">
-<meta name="robots" content="index, follow"><link rel="icon" href="data:image/svg+xml,${encodeURIComponent(FAV)}"><link rel="service-desc" type="application/openapi+json" href="/openapi.json">
+<meta name="robots" content="index, follow"><link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="service-desc" type="application/openapi+json" href="/openapi.json">
 <style>${CSS}</style><noscript><style>.win[data-step] [data-plan]{display:block!important}.win[data-step] [data-ask],[data-demo] button{display:none!important}</style></noscript></head><body>
 <script src="https://flisk.si/assets/bar.js" data-product="Founder" data-icon="founder" data-accent="#0b6b4a" data-siblings="Grow,Chat,Fleet" defer></script>
 <a class="skip" href="#main">Skip to content</a>
