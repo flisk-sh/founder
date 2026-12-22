@@ -8,7 +8,7 @@ const O = 'http://localhost';
 async function setup() {
   const e = { DB: d1(), SESSION_SECRET: 'test-secret', DEV_LOGIN: '1' };
   const r = await worker.fetch(new Request(`${O}/auth/dev?login=alice`), e);
-  const c = r.headers.getSetCookie().find((x) => x.startsWith('fdr_s=')).split(';')[0];
+  const c = r.headers.getSetCookie().find((x) => x.startsWith('flisk_founder=')).split(';')[0];
   const req = (path, method = 'GET', body) => worker.fetch(new Request(O + path, { method, headers: { cookie: c, origin: O, ...(body ? { 'content-type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined }), e);
   const id = (await (await req('/api/businesses', 'POST', { name: 'acme', one_liner: 'x', north_star: 'Customers' })).json()).id;
   return { e, req, id };

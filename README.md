@@ -22,8 +22,8 @@ Not yet: real builds and deploys through fleet, mail, payments, ads. Those are t
 ## Safety
 
 - Strict CSP: scripts only from this site, flisk.si and flisk.sh. The cabinet can be framed only by itself and analytics.flisk.si (`frame-ancestors 'self' https://analytics.flisk.si`). Public pages (`<name>.app.flisk.si`) use `frame-ancestors 'none'`. No referrer.
-- Changes need a same-origin `Origin` header and a JSON body, so a cross-site form cannot act with your cookie.
-- Session cookie is HMAC-signed, `HttpOnly`, `Secure`, 14 days. `/auth/dev` works only on localhost with `DEV_LOGIN=1`.
+- Changes need an `Origin` header of this site and a JSON body, so a cross-site form cannot act with your cookie.
+- The session cookie is `__Host-flisk_founder` (HMAC-signed, `HttpOnly`, `Secure`, 14 days); the sign-in cookie is `__Host-flisk_founder_state`. Both come from `src/flisk-session.js`, shared by Flisk sites: change it in flisk-sh/gel, never here. `PUBLIC_ORIGIN`, `SESSION_SECRET` and `LOGIN_PUBLIC_KEY` are its settings. `/auth/dev` works only on localhost with `DEV_LOGIN=1`.
 - Reserved names (product names like `login`, `chat`, `www`) can never be claimed.
 
 ## Run it

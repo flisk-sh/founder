@@ -53,7 +53,7 @@ export const OPENAPI = {
     '/api/work/{id}/retry': { parameters: [wid], post: { operationId: 'retryWork', summary: 'Retry a failed job.', responses: { 200: json('Retried.'), ...errors('not_found', 'not_failed', 'bad_origin', 'sign_in') } } },
   },
   components: {
-    securitySchemes: { session: { type: 'apiKey', in: 'cookie', name: 'fdr_s', description: 'Signed session cookie from the sign-in at login.flisk.si.' } },
+    securitySchemes: { session: { type: 'apiKey', in: 'cookie', name: '__Host-flisk_founder', description: 'Signed session cookie from the sign-in at login.flisk.si.' } },
     schemas: { Error: { type: 'object', required: ['error', 'code', 'hint'], properties: { error: { type: 'string', description: 'Unchanged error value.' }, code: { type: 'string', description: 'Stable snake_case code; same as error.' }, hint: { type: 'string', description: 'One sentence on what to do next.' } } } },
   },
 };

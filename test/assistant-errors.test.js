@@ -21,7 +21,7 @@ const cases = [
 test.each(cases)('a failed cabinet job reports %s without exposing provider details or spending', async (_case, fetch, expected) => {
   const env = { DB: d1(), SESSION_SECRET: 'test-session', DEV_LOGIN: '1' };
   const session = await worker.fetch(new Request(origin + '/auth/dev?login=alice'), env);
-  const cookie = session.headers.getSetCookie().find((value) => value.startsWith('fdr_s=')).split(';')[0];
+  const cookie = session.headers.getSetCookie().find((value) => value.startsWith('flisk_founder=')).split(';')[0];
   const request = (path, body) => worker.fetch(new Request(origin + path, {
     method: body === undefined ? 'GET' : 'POST',
     headers: { cookie, origin, ...(body === undefined ? {} : { 'content-type': 'application/json' }) },

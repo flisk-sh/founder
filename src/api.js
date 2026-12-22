@@ -1,4 +1,5 @@
 // The cabinet API. Every query is scoped to the signed-in user; another user's business answers 404, never 403.
+import { fromOurPages } from './auth.js';
 import { chat, onboard } from './brain.js';
 import { endExperiment, experimentStats, siteStats, startExperiment } from './site.js';
 import { syncShortLink } from './shortlink.js';
@@ -50,7 +51,7 @@ export async function api(req, env, url, me, now = Date.now()) {
   const p = url.pathname, m = req.method;
   // A change must come from this site's own page: blocks cross-site form posts even if a cookie rides along.
   if (m !== 'GET' && m !== 'HEAD') {
-    if (req.headers.get('origin') !== url.origin) return err(403, 'bad_origin');
+    if (!fromOurPages(req, env)) return err(403, 'bad_origin');
     if (!(req.headers.get('content-type') || '').startsWith('application/json')) return err(415, 'json_only');
   }
   const body = m === 'POST' || m === 'PUT' || m === 'DELETE' ? await req.json().catch(() => ({})) : {};
