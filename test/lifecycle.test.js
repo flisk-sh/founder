@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { d1 } from './d1.js';
 import { approve, reject, runApproved, runNext, start, stop } from '../src/lifecycle.js';
-import { fitsCap, PUBLISH_KIND, workHash } from '../src/policy.js';
+import { fitsCap, PUBLISH_KIND, PUBLISH_KIND_SINCE, PUBLISH_TASK, workHash } from '../src/policy.js';
 import { caps, spent } from '../src/store.js';
 
 async function world(north_star = 'Customers') {
@@ -166,20 +166,23 @@ describe('only an explicit publish job puts the page online', () => {
     expect((await runApproved(env, me, 'w1', now)).status).toBe('done');
     expect(await sites(env)).toBe(1);
   });
-  test('migrating stored "Put your web page online" engineering jobs to publish kind (#104)', async () => {
-    const { readFileSync } = await import('node:fs');
-    const migration = readFileSync(new URL('../migrations/001-publish-kind.sql', import.meta.url), 'utf8');
-    const { env, me, now } = await approvedJob('engineering', 'Put your web page online');
-    await env.DB.prepare(
-      "INSERT INTO work_items (id, business_id, kind, title, body, spend_kind, cost_usd, status, hash, created) VALUES ('w2', 'b1', 'engineering', 'Other engineering task', 'body', 'ai', 0, 'proposed', 'h2', ?)",
-    ).bind(now).run();
-    await env.DB.prepare(migration).run();
-    await env.DB.prepare(migration).run(); // idempotent
-    const w1 = await env.DB.prepare("SELECT kind FROM work_items WHERE id = 'w1'").first();
-    const w2 = await env.DB.prepare("SELECT kind FROM work_items WHERE id = 'w2'").first();
-    expect(w1.kind).toBe(PUBLISH_KIND);
-    expect(w2.kind).toBe('engineering');
-    expect((await runApproved(env, me, 'w1', now)).status).toBe('done');
-    expect(await sites(env)).toBe(1);
+  // A stored stock job from before the publish kind: still proposed, so the owner approves the hash it was stored with.
+  async function storedStockJob(created) {
+    const env = { DB: d1() }, me = { id: 'u1' }, now = Date.now();
+    await env.DB.prepare('INSERT INTO businesses (id, user_id, name, one_liner, north_star, status, created) VALUES (?, ?, ?, ?, ?, ?, ?)').bind('b1', 'u1', 'acme', 'x', 'Customers', 'active', now).run();
+    await env.DB.prepare('INSERT INTO drafts (business_id, data, offline, updated) VALUES (?, ?, 1, ?)').bind('b1', JSON.stringify({ brand: 'Acme', headline: 'Hello' }), now).run();
+    const w = { ...PUBLISH_TASK, id: 'w1', business_id: 'b1', kind: 'engineering' };
+    w.hash = await workHash(w);
+    await env.DB.prepare('INSERT INTO work_items (id, business_id, kind, title, body, spend_kind, cost_usd, status, hash, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').bind(w.id, 'b1', w.kind, w.title, w.body, w.spend_kind, w.cost_usd, 'proposed', w.hash, created).run();
+    expect((await approve(env, me, { ...w, status: 'proposed', b_status: 'active' }, w.hash, now)).status).toBe('approved');
+    await runApproved(env, me, 'w1', now);
+    return env;
+  }
+  test('a stock job stored as engineering before the publish kind can be approved and goes online (#104)', async () => {
+    expect(await sites(await storedStockJob(PUBLISH_KIND_SINCE - 1))).toBe(1);
+  });
+  test('the same text as an engineering job made later publishes nothing', async () => {
+    expect(await sites(await storedStockJob(PUBLISH_KIND_SINCE))).toBe(0);
   });
 });
+
