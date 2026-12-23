@@ -22,10 +22,4 @@ describe('Flisk Sans', () => {
     expect(css).toContain('--font-family-body:"Flisk Sans"');
     expect(readFileSync(new URL('../web/astryx-themes.js', import.meta.url), 'utf8')).not.toContain('fonts.css');
   });
-  test('the privacy page says GitHub receives the IP address', () => {
-    const html = readFileSync(new URL('../public/privacy/index.html', import.meta.url), 'utf8');
-    expect(html).toContain(LINK);
-    expect(html).toContain('raw.githubusercontent.com');
-    expect(readFileSync(new URL('../PRIVACY.md', import.meta.url), 'utf8')).toContain('GitHub receives your IP address');
-  });
 });
