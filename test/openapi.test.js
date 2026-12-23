@@ -7,7 +7,7 @@ const O = 'http://localhost';
 function env() { return { DB: d1(), SESSION_SECRET: 'test-secret', DEV_LOGIN: '1' }; }
 async function signIn(e, login) {
   const r = await worker.fetch(new Request(`${O}/auth/dev?login=${login}`), e);
-  return r.headers.getSetCookie().find((c) => c.startsWith('fdr_s=')).split(';')[0];
+  return r.headers.getSetCookie().find((c) => c.startsWith('flisk_founder=')).split(';')[0];
 }
 const req = (e, c, path, method = 'GET', body, origin = O) => worker.fetch(new Request(O + path, { method, headers: { cookie: c, origin, ...(body ? { 'content-type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined }), e);
 
@@ -31,7 +31,7 @@ describe('openapi.json', () => {
 
   // A documented route that the router does not answer falls through to the 404 not_found; real ids make any such 404 a missing route.
   const ops = Object.entries(OPENAPI.paths).flatMap(([path, item]) => Object.keys(item).filter((k) => ['get', 'post', 'put', 'delete'].includes(k)).map((method) => [method, path]));
-  test('documents every API operation', () => expect(ops.length).toBe(20));
+  test('documents every API operation', () => expect(ops.length).toBe(21));
   for (const [method, path] of ops) {
     test(`${method.toUpperCase()} ${path} exists in the router`, async () => {
       const { e, a, id, work } = await setup();

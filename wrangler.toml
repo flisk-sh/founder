@@ -12,9 +12,15 @@ routes = [
   { pattern = "app.flisk.si", custom_domain = true },
 ]
 
+# Static files are answered by Cloudflare itself and do not count as Worker requests.
+[assets]
+directory = "./public"
+
 [vars]
 # Short links (src/shortlink.js) also need the secret CF_API_TOKEN: Account Workers Scripts Edit, Zone flisk.si DNS Edit + Zone Read.
 CF_ACCOUNT_ID = "c915f3c6b9723a048ba92206a8fe62fd"
+PUBLIC_ORIGIN = "https://founder.flisk.si"
+# The public half of login.flisk.si's signing key (https://login.flisk.si/key). Not a secret.
 LOGIN_PUBLIC_KEY = "g_3cGlqaMDf4mM4Bgfv8EO6js7yW_bcSW7cOUpSwLc0"
 
 # Overnight idea (src/nightly.js, scheduled() in src/index.js) is OFF: the Cloudflare Free plan allows 5 cron triggers per account and they are all used.

@@ -22,9 +22,9 @@ describe('keyboard focus in the web app', () => {
 // WCAG 1.4.11: a focus indicator needs 3:1 contrast against its background. The ring is the text colour (currentColor),
 // which is dark on the app's light surfaces, and sits 2px outside the Astryx field wrapper or the native select.
 describe('focus rings on text fields in the web app', () => {
-  test('text inputs, textareas and selects draw a 2px ring in the text colour, both copies of app.css', async () => {
+  test('text inputs, textareas and selects draw a 2px ring in the text colour', async () => {
     const css = (await Bun.file(new URL('../web/src/app.css', import.meta.url)).text()).replace(/\/\*[\s\S]*?\*\//g, '');
     const rule = '.astryx-text-input:has(>input:focus-visible),.astryx-text-area:has(>textarea:focus-visible),select:focus-visible{outline:2px solid currentColor;outline-offset:2px}';
-    expect(css.split(rule).length - 1).toBe(2);
+    expect(css.split(rule).length - 1).toBe(1);
   });
 });

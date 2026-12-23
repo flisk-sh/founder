@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { d1 } from './d1.js';
-import { approve, reject, runApproved, start, stop } from '../src/lifecycle.js';
+import { approve, reject, runApproved, runNext, start, stop } from '../src/lifecycle.js';
 import { fitsCap, PUBLISH_KIND, workHash } from '../src/policy.js';
 import { caps, spent } from '../src/store.js';
 
@@ -19,19 +19,58 @@ describe('lifecycle', () => {
     const { env, me, now, b } = await world('');
     expect((await start(env, me, b, now)).error).toBe('north_star_missing');
   });
-  test('approve while paused queues the job; start runs it', async () => {
+  test('approve while paused queues the job; start queues it and runNext runs it', async () => {
     const { env, me, now, b, w } = await world();
     expect((await approve(env, me, w, w.hash, now)).status).toBe('approved');
     expect(await status(env)).toBe('approved');
+    // Start answers at once: it never runs a job inside the request.
     const s = await start(env, me, b, now);
-    expect(s.ran).toBe(1);
+    expect(s.queued).toBe(1);
+    expect(s.ran).toBe(0);
     expect(s.note).toContain('the 1 job');
+    expect(await status(env)).toBe('approved');
+    expect((await runNext(env, me, { id: 'b1', status: 'active' }, now)).ran).toBe(1);
     expect(['done', 'failed']).toContain(await status(env));
+    expect((await runNext(env, me, { id: 'b1', status: 'active' }, now)).status).toBe('idle');
   });
-  test('stop cancels queued work and approvals are then refused', async () => {
+  test('runNext refuses a business that is not started', async () => {
+    const { env, me, now, w } = await world();
+    await approve(env, me, w, w.hash, now);
+    expect((await runNext(env, me, { id: 'b1', status: 'paused' }, now)).error).toBe('not_started');
+    expect(await status(env)).toBe('approved');
+  });
+  test('an approved job can be taken back, and its reservation released once', async () => {
+    const { env, me, now, w } = await world();
+    await approve(env, me, w, w.hash, now);
+    expect((await spent(env, 'b1', now)).llm).toBe(0.2);
+    const out = await reject(env, me, { ...w, status: 'approved' }, now);
+    expect(out.status).toBe('rejected');
+    expect((await spent(env, 'b1', now)).llm).toBe(0);
+    expect((await reject(env, me, { ...w, status: 'rejected' }, now)).error).toBe('already_decided');
+  });
+  test('stop cancels a running job; when it finishes it stays cancelled and releases once', async () => {
     const { env, me, now, b, w } = await world();
+    await approve(env, me, w, w.hash, now);
+    await start(env, me, b, now);
+    // A job claimed by run-next is 'running' while the model call is out.
+    await env.DB.prepare("UPDATE work_items SET status = 'running', decided = ? WHERE id = ?").bind(now, w.id).run();
     await stop(env, me, b, now);
     expect(await status(env)).toBe('cancelled');
+    // Finishing it now must not flip it to done or release the reservation a second time.
+    const out = await runApproved(env, me, w.id, now);
+    expect(out.status).toBe('already_running_or_done');
+    expect(await status(env)).toBe('cancelled');
+    const rows = (await env.DB.prepare("SELECT note FROM meter WHERE note LIKE 'released%'").all()).results;
+    expect(rows).toEqual([{ note: 'released: stop' }]);
+  });
+  test('stop cancels queued work and leaves proposed work untouched while refusing approvals', async () => {
+    const { env, me, now, b, w } = await world();
+    await approve(env, me, w, w.hash, now);
+    await stop(env, me, b, now);
+    expect(await status(env)).toBe('cancelled');
+    await env.DB.prepare("UPDATE work_items SET status = 'proposed', decided = NULL WHERE id = ?").bind(w.id).run();
+    await stop(env, me, b, now);
+    expect(await status(env)).toBe('proposed');
     expect((await approve(env, me, { ...w, status: 'proposed', b_status: 'stopped' }, w.hash, now)).error).toBe('business_stopped');
   });
   test('stop releases the money reserved for approved jobs, once', async () => {
@@ -52,6 +91,17 @@ describe('lifecycle', () => {
       { cost_usd: 0.2, note: 'reserved: Look around' },
       { cost_usd: -0.2, note: 'released: stop' },
     ]);
+  });
+
+  test('two concurrent approvals of the same job reserve cost only once (#126)', async () => {
+    const { env, me, now, b, w } = await world();
+    const [a, c] = await Promise.all([
+      approve(env, me, w, w.hash, now),
+      approve(env, me, w, w.hash, now),
+    ]);
+    expect([a, c].filter((r) => r.status === 'approved')).toHaveLength(1);
+    expect([a, c].filter((r) => r.error === 'already_decided')).toHaveLength(1);
+    expect((await spent(env, 'b1', now)).llm).toBe(0.2);
   });
 
   test('stop leaves proposed jobs and real cost rows untouched', async () => {

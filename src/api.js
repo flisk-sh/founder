@@ -1,8 +1,9 @@
 // The cabinet API. Every query is scoped to the signed-in user; another user's business answers 404, never 403.
+import { fromOurPages } from './auth.js';
 import { chat, onboard } from './brain.js';
 import { endExperiment, experimentStats, siteStats, startExperiment } from './site.js';
 import { syncShortLink } from './shortlink.js';
-import { approve, reject, retry, runNow, start, stop } from './lifecycle.js';
+import { approve, reject, retry, runNext, runNow, start, stop } from './lifecycle.js';
 import { audit, caps, own, spent } from './store.js';
 import { checkName, HOLD_MS, KINDS, SPEND, workHash } from './policy.js';
 
@@ -40,7 +41,7 @@ export const HINTS = {
 };
 const FALLBACK_HINT = 'The request was refused; check the error code and try again.';
 // An error body: the 'error' value is unchanged; 'code' repeats it in the stable machine-readable form.
-export const apiError = (status, code, extra = {}) => json(status, { ...extra, error: code, code, hint: HINTS[code] ?? FALLBACK_HINT });
+export const apiError = (status, code, extra = {}) => json(status, { ...extra, error: code, code, hint: extra.hint ?? HINTS[code] ?? FALLBACK_HINT });
 const err = (status, code) => apiError(status, code);
 // A lifecycle result is either the body to send, or { http, error, ... } for a refusal.
 const reply = ({ http, ...rest }) => (rest.error ? apiError(http, rest.error, rest) : json(200, rest));
@@ -50,7 +51,7 @@ export async function api(req, env, url, me, now = Date.now()) {
   const p = url.pathname, m = req.method;
   // A change must come from this site's own page: blocks cross-site form posts even if a cookie rides along.
   if (m !== 'GET' && m !== 'HEAD') {
-    if (req.headers.get('origin') !== url.origin) return err(403, 'bad_origin');
+    if (!fromOurPages(req, env)) return err(403, 'bad_origin');
     if (!(req.headers.get('content-type') || '').startsWith('application/json')) return err(415, 'json_only');
   }
   const body = m === 'POST' || m === 'PUT' || m === 'DELETE' ? await req.json().catch(() => ({})) : {};
@@ -67,7 +68,7 @@ export async function api(req, env, url, me, now = Date.now()) {
     const count = await env.DB.prepare('SELECT COUNT(*) AS c FROM businesses WHERE user_id = ?').bind(me.id).first();
     if (count.c >= 3) return err(400, 'limit_reached');
     const d = await onboard(env, idea);
-    if (d.refused) return err(422, 'declined');
+    if (d.refused) return apiError(422, 'declined', d.reason ? { hint: d.reason, reason: d.reason } : {});
     let base = body.name ? checkName(body.name) : checkName(d.name);
     if (base.error && body.name) return err(400, base.error);
     if (body.name) {
@@ -118,11 +119,18 @@ export async function api(req, env, url, me, now = Date.now()) {
     return json(201, { id: bid, name: n.name });
   }
 
-  let r = p.match(/^\/api\/businesses\/([\w-]+)(\/[a-z]+)?$/);
+  let r = p.match(/^\/api\/businesses\/([\w-]+)(\/[a-z-]+)?$/);
   if (r) {
     const b = await own(env, me.id, r[1]); if (!b) return err(404, 'not_found');
     const sub = r[2] || '';
     if (!sub && m === 'GET') {
+      // A job left 'running' by an interrupted request (refresh, deploy, crash) is failed after ten minutes,
+      // so its reservation is released and it can be retried instead of sitting in "Working…" forever.
+      const stale = now - 10 * 60 * 1000;
+      await env.DB.batch([
+        env.DB.prepare("INSERT INTO meter (business_id, kind, cost_usd, note, at) SELECT business_id, spend_kind, -cost_usd, 'released: interrupted', ? FROM work_items WHERE business_id = ? AND status = 'running' AND decided < ?").bind(now, b.id, stale),
+        env.DB.prepare("UPDATE work_items SET status = 'failed', result = '', verified = 'It stopped before finishing. Press Try again.', finished = ? WHERE business_id = ? AND status = 'running' AND decided < ?").bind(now, b.id, stale),
+      ]);
       const work = (await env.DB.prepare('SELECT * FROM work_items WHERE business_id = ? ORDER BY created DESC LIMIT 100').bind(b.id).all()).results;
       const log = (await env.DB.prepare('SELECT action, detail, at FROM audit WHERE business_id = ? ORDER BY at DESC LIMIT 100').bind(b.id).all()).results;
       const draft = await env.DB.prepare('SELECT data, offline FROM drafts WHERE business_id = ?').bind(b.id).first();
@@ -157,6 +165,7 @@ export async function api(req, env, url, me, now = Date.now()) {
       const out = await (sub === '/stop' ? stop : start)(env, me, b, now);
       return reply(out);
     }
+    if (sub === '/run-next' && m === 'POST') return reply(await runNext(env, me, b, now));
     if (sub === '/caps' && m === 'PUT') {
       const stmts = [];
       for (const k of SPEND) if (body[k] !== undefined) {
@@ -184,9 +193,14 @@ export async function api(req, env, url, me, now = Date.now()) {
       return json(201, w);
     }
     if (sub === '/unpublish' && m === 'POST') {
-      await env.DB.prepare('DELETE FROM sites WHERE business_id = ?').bind(b.id).run();
+      const wasRunning = await env.DB.prepare('SELECT 1 FROM experiments WHERE business_id = ? AND running = 1').bind(b.id).first();
+      await env.DB.batch([
+        env.DB.prepare('DELETE FROM sites WHERE business_id = ?').bind(b.id),
+        env.DB.prepare('UPDATE experiments SET running = 0, ended = ? WHERE business_id = ? AND running = 1').bind(now, b.id),
+      ]);
       await syncShortLink(env, b.name, false);
       await audit(env, b.id, me.id, 'unpublished', 'Web page taken offline.', now);
+      if (wasRunning) await audit(env, b.id, me.id, 'experiment', 'A/B test ended (page went offline).', now);
       return json(200, { ok: true });
     }
     if (sub === '/experiment' && m === 'POST') {
