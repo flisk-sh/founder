@@ -9,7 +9,7 @@ import { nightly } from './nightly.js';
 import { homeAsset, homeHtml } from './home.js';
 import { ICON_SVG, TOUCH_PNG_BASE64 } from './icon.js';
 
-const CSP = "default-src 'self'; script-src 'self' https://flisk.si https://flisk.sh; style-src 'self' 'unsafe-inline' https://flisk.si; font-src 'self' https://flisk.si; img-src 'self' data: https://flisk.si; connect-src 'self' https://flisk.si https://flisk.sh https://analytics.flisk.si; frame-src 'self' https://chat.flisk.si; form-action 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'self' https://analytics.flisk.si";
+const CSP = "default-src 'self'; script-src 'self' https://flisk.si https://flisk.sh; style-src 'self' 'unsafe-inline' https://flisk.si; font-src 'self' https://flisk.si https://raw.githubusercontent.com; img-src 'self' data: https://flisk.si; connect-src 'self' https://flisk.si https://flisk.sh https://analytics.flisk.si; frame-src 'self' https://chat.flisk.si; form-action 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'self' https://analytics.flisk.si";
 const SECURE = { 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'strict-transport-security': 'max-age=31536000; includeSubDomains', 'permissions-policy': 'camera=(), microphone=(), geolocation=(), payment=()', 'cross-origin-opener-policy': 'same-origin', 'content-security-policy': CSP };
 const withSecure = (res) => { const out = new Response(res.body, res); for (const [k, v] of Object.entries(SECURE)) if (!out.headers.has(k)) out.headers.set(k, v); return out; };
 
@@ -19,7 +19,7 @@ const FAVICON_HEADERS = { 'content-type': 'image/svg+xml', 'cache-control': 'pub
 
 export const shell = (signedIn) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><script defer data-domain="founder.flisk.si" src="https://flisk.sh/a.js"></script>
 <title>Founder · Flisk</title><meta name="description" content="A private cabinet that runs a small app business. Nothing spends, sends or ships without your approval.">
-<meta name="robots" content="${signedIn ? 'noindex, nofollow' : 'index, follow'}"><link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="service-desc" type="application/openapi+json" href="/openapi.json"><link rel="stylesheet" href="${APP_CSS_PATH}"></head><body>
+<meta name="robots" content="${signedIn ? 'noindex, nofollow' : 'index, follow'}"><link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="service-desc" type="application/openapi+json" href="/openapi.json"><link rel="stylesheet" href="https://flisk.si/assets/fonts/flisk-sans.css?v=1"><link rel="stylesheet" href="${APP_CSS_PATH}"></head><body>
 <script src="https://flisk.si/assets/bar.js" data-product="Founder" data-icon="founder" data-accent="#2563eb" data-siblings="Grow,Chat,Fleet" defer></script>
 <div id="root"></div><script type="module" src="${APP_JS_PATH}"></script></body></html>`;
 const html = (body) => new Response(body, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
@@ -70,6 +70,6 @@ async function route(req, env, url, p) {
     return html(shell(true));
   }
   return new Response(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><script defer data-domain="founder.flisk.si" src="https://flisk.sh/a.js"></script><title>Page not found · Founder</title>
-<style>body{margin:0;min-height:100vh;display:grid;place-items:center;font:18px/1.5 system-ui,sans-serif;background:#f6efe7;color:#4a2c16;text-align:center}a{color:#8a4b1c;font-weight:600}</style></head>
-<body><main><h1 style="font-size:28px">This page does not exist</h1><p>The link may be old or mistyped.</p><p><a href="/">Go to the Founder home page</a></p></main></body></html>`, { status: 404, headers: { 'content-type': 'text/html; charset=utf-8' } });
+<link rel="stylesheet" href="https://flisk.si/assets/fonts/flisk-sans.css?v=1"><style>body{margin:0;min-height:100vh;display:grid;place-items:center;font:18px/1.5 "Flisk Sans",system-ui,sans-serif;background:#f6efe7;color:#4a2c16;text-align:center}a{color:#8a4b1c;font-weight:600}</style></head>
+<body><main><h1 style="font-size:28px;font-weight:450;letter-spacing:-.016em">This page does not exist</h1><p>The link may be old or mistyped.</p><p><a href="/">Go to the Founder home page</a></p></main></body></html>`, { status: 404, headers: { 'content-type': 'text/html; charset=utf-8' } });
 }

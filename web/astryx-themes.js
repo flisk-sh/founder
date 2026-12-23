@@ -4,7 +4,6 @@
  */
 import {chocolateTheme} from '@astryxdesign/theme-chocolate/built';
 import '@astryxdesign/theme-chocolate/theme.css';
-import '@astryxdesign/theme-chocolate/fonts.css';
 
 export const themes = {chocolate: chocolateTheme};
 export const defaultThemeSlug = 'chocolate';
