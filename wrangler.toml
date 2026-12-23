@@ -46,3 +46,8 @@ service = "flisk-ship"
 # Owners' public web pages at <name>.app.flisk.si are served by this Worker (src/site.js) through the wildcard route above.
 # It needs the proxied wildcard DNS record *.app.flisk.si (A 192.0.2.1, added 2026-11-28) and the app.flisk.si custom domain
 # above for its certificate. The same page is also at https://founder.flisk.si/s/<name>.
+
+# Stored logs: errors and console lines, not a record of every request (invocation_logs).
+[observability.logs]
+enabled = true
+invocation_logs = false
