@@ -1,3 +1,4 @@
+// gel:no-site-chrome draws the founder's own landing page
 // The landing page draft, rendered from data with every field escaped. Served sandboxed: no script, no form, no network.
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const human = (n) => String(n).replace(/-\d+$/, '').split('-').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
