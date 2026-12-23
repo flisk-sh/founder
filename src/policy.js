@@ -16,6 +16,11 @@ export const PUBLISH_TASK = Object.freeze({
   spend_kind: 'infra',
   cost_usd: 1,
 });
+// Jobs stored before the publish kind existed (#92) hold the stock job as 'engineering' (#104). They are read as publish
+// here: rewriting the stored kind would break the hash the owner approves. Only the exact stock text, only old rows.
+export const PUBLISH_KIND_SINCE = Date.parse('2026-12-06T00:00:00Z');
+export const goesOnline = (w) => w.kind === PUBLISH_KIND || (w.kind === 'engineering' && w.created < PUBLISH_KIND_SINCE
+  && w.title === PUBLISH_TASK.title && w.body === PUBLISH_TASK.body);
 export const SPEND = ['llm', 'ads', 'infra', 'mail'];
 export const DEFAULT_CAPS = { llm: 10, ads: 0, infra: 5, mail: 0 };
 export const HOLD_MS = 30 * 864e5;

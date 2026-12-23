@@ -4,7 +4,7 @@
 import { runTask } from './brain.js';
 import { publish } from './site.js';
 import { audit, caps, spent } from './store.js';
-import { fitsCap, PUBLISH_KIND, workHash } from './policy.js';
+import { fitsCap, goesOnline, workHash } from './policy.js';
 
 const refuse = (http, error, extra = {}) => ({ http, error, ...extra });
 
@@ -16,8 +16,8 @@ export async function runApproved(env, me, wid, now) {
   if (!(claim.changes ?? claim.meta?.changes)) return { status: 'already_running_or_done' };
   const w = await env.DB.prepare('SELECT * FROM work_items WHERE id = ?').bind(wid).first();
   const b = await env.DB.prepare('SELECT * FROM businesses WHERE id = ?').bind(w.business_id).first();
-  const goesOnline = w.kind === PUBLISH_KIND;
-  const out = await (goesOnline ? publish(env, b, now) : runTask(env, b, w)).catch(() => ({ ok: false, result: '', verified: 'Failed with an error. Nothing was spent.' }));
+  const online = goesOnline(w);
+  const out = await (online ? publish(env, b, now) : runTask(env, b, w)).catch(() => ({ ok: false, result: '', verified: 'Failed with an error. Nothing was spent.' }));
   const t = Math.max(Date.now(), now + 1);
   // The owner may press STOP while this job runs. Only a job still 'running' is finished; one STOP
   // cancelled keeps 'cancelled', and its reservation is released here, once.
