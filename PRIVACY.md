@@ -36,7 +36,7 @@ The code calls or loads these hosts:
 - analytics.flisk.si
 - flisk.sh (a script: flisk.sh/a.js)
 - flisk.si (a script: flisk.si/assets/bar.js, flisk.si/assets/footer.js)
-- flisk.si and raw.githubusercontent.com (the typeface Flisk Sans: the stylesheet comes from flisk.si, the font files from GitHub, so GitHub receives your IP address)
+- flisk.si and raw.githubusercontent.com (the typefaces Flisk Sans and JetBrains Mono: the stylesheet comes from flisk.si, the font files from GitHub, so GitHub receives your IP address)
 
 ## Signing in
 

@@ -182,7 +182,7 @@ export function homeHtml({ signinFailed = false } = {}) {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><script defer data-domain="founder.flisk.si" src="https://flisk.sh/a.js"></script>
 <title>${esc(TITLE)}</title><meta name="description" content="${esc(DESC)}"><meta name="theme-color" content="#ffffff"><link rel="canonical" href="https://founder.flisk.si/">
 <meta property="og:type" content="website"><meta property="og:site_name" content="Founder"><meta property="og:title" content="${esc(TITLE)}"><meta property="og:description" content="${esc(DESC)}"><meta property="og:url" content="https://founder.flisk.si/">
-<meta name="robots" content="index, follow"><link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="service-desc" type="application/openapi+json" href="/openapi.json"><link rel="stylesheet" href="https://flisk.si/assets/fonts/flisk-sans.css?v=1">
+<meta name="robots" content="index, follow"><link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="service-desc" type="application/openapi+json" href="/openapi.json"><link rel="stylesheet" href="https://flisk.si/assets/fonts/flisk-sans.css?v=2">
 <style>${CSS}</style><noscript><style>.win[data-step] [data-plan]{display:block!important}.win[data-step] [data-ask],[data-demo] button{display:none!important}</style></noscript></head><body>
 <script src="https://flisk.si/assets/bar.js" data-product="Founder" data-icon="founder" data-accent="#0b6b4a" data-siblings="Grow,Chat,Fleet" defer></script>
 <a class="skip" href="#main">Skip to content</a>
