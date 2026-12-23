@@ -40,9 +40,9 @@ const CSS = `
 :root{--ink:#111513;--muted:#58635d;--line:#e4e9e6;--soft:#f4f7f5;--accent:#0b6b4a;--stop:#b42318;--r:16px;--dark:#07120e}
 *{box-sizing:border-box}
 html{overflow-x:clip;scroll-behavior:smooth}
-body{margin:0;background:#fff;color:var(--ink);font:17px/1.5 -apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text",ui-sans-serif,system-ui,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:clip}
+body{margin:0;background:#fff;color:var(--ink);font:17px/1.5 "Flisk Sans",-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text",ui-sans-serif,system-ui,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:clip}
 p{margin:0}
-h1,h2{margin:0;font-weight:600;letter-spacing:-.04em;line-height:1.03;text-wrap:balance}
+h1,h2{margin:0;font-weight:450;letter-spacing:-.016em;line-height:1.03;text-wrap:balance}
 :focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:8px}
 .skip{position:absolute;left:12px;top:-60px;background:#fff;padding:8px 14px;border-radius:8px;z-index:20;box-shadow:0 2px 10px #0003}.skip:focus{top:12px}
 .wrap{max-width:1120px;margin:0 auto;padding:0 24px}
@@ -182,7 +182,7 @@ export function homeHtml({ signinFailed = false } = {}) {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><script defer data-domain="founder.flisk.si" src="https://flisk.sh/a.js"></script>
 <title>${esc(TITLE)}</title><meta name="description" content="${esc(DESC)}"><meta name="theme-color" content="#ffffff"><link rel="canonical" href="https://founder.flisk.si/">
 <meta property="og:type" content="website"><meta property="og:site_name" content="Founder"><meta property="og:title" content="${esc(TITLE)}"><meta property="og:description" content="${esc(DESC)}"><meta property="og:url" content="https://founder.flisk.si/">
-<meta name="robots" content="index, follow"><link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="service-desc" type="application/openapi+json" href="/openapi.json">
+<meta name="robots" content="index, follow"><link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="service-desc" type="application/openapi+json" href="/openapi.json"><link rel="stylesheet" href="https://flisk.si/assets/fonts/flisk-sans.css?v=1">
 <style>${CSS}</style><noscript><style>.win[data-step] [data-plan]{display:block!important}.win[data-step] [data-ask],[data-demo] button{display:none!important}</style></noscript></head><body>
 <script src="https://flisk.si/assets/bar.js" data-product="Founder" data-icon="founder" data-accent="#0b6b4a" data-siblings="Grow,Chat,Fleet" defer></script>
 <a class="skip" href="#main">Skip to content</a>

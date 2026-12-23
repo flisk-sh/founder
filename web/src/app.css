@@ -1,3 +1,8 @@
+/* Flisk Sans (flisk.si/assets/fonts/flisk-sans.css) is the text and heading face; the theme's own Albert Sans and Fraunces are gone. JetBrains Mono stays for code. */
+@font-face{font-family:'JetBrains Mono';font-style:normal;font-display:fallback;font-weight:400;src:url('../node_modules/@astryxdesign/theme-chocolate/fonts/jetbrains-mono-latin-400-normal.woff2') format('woff2')}
+@font-face{font-family:'JetBrains Mono';font-style:normal;font-display:fallback;font-weight:500;src:url('../node_modules/@astryxdesign/theme-chocolate/fonts/jetbrains-mono-latin-500-normal.woff2') format('woff2')}
+[data-astryx-theme]{--font-family-body:"Flisk Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;--font-family-heading:"Flisk Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;--text-heading-1-weight:450;--text-heading-2-weight:450;--text-heading-3-weight:450;--text-heading-4-weight:450;--text-heading-5-weight:450;--text-heading-6-weight:450}
+h1,h2,h3,h4,h5,h6{letter-spacing:-.016em}
 html,body{height:100%;margin:0}
 body{overflow:hidden;display:flex;flex-direction:column}
 #root{display:flex;flex-direction:column;flex:1;min-height:0}
