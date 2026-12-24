@@ -7,7 +7,7 @@ const O = 'http://localhost';
 function env() { return { DB: d1(), SESSION_SECRET: 'test-secret', DEV_LOGIN: '1' }; }
 async function signIn(e, login) {
   const r = await worker.fetch(new Request(`${O}/auth/dev?login=${login}`), e);
-  return r.headers.getSetCookie().find((c) => c.startsWith('fdr_s=')).split(';')[0];
+  return r.headers.getSetCookie().find((c) => c.startsWith('flisk_founder=')).split(';')[0];
 }
 const req = (e, c, path, method = 'GET', body, origin = O) => worker.fetch(new Request(O + path, { method, headers: { cookie: c, origin, ...(body ? { 'content-type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined }), e);
 async function setup() {
@@ -48,17 +48,25 @@ describe('privacy', () => {
   });
   test('a forged session cookie is ignored', async () => {
     const { e } = await setup();
-    expect((await req(e, 'fdr_s=gh_1%7Calice%7C99999999999999%7Cforged', '/api/me')).status).toBe(401);
+    expect((await req(e, 'flisk_founder=gh_1%7Calice%7C99999999999999%7Cforged', '/api/me')).status).toBe(401);
   });
   test('a malformed session cookie counts as signed out, not a server error', async () => {
     const { e } = await setup();
-    for (const bad of ['fdr_s=%', 'fdr_s=%E0%A4%A', 'fdr_s=abc%ZZ']) {
+    for (const bad of ['flisk_founder=%', 'flisk_founder=%E0%A4%A', 'flisk_founder=abc%ZZ']) {
       expect((await req(e, bad, '/api/me')).status).toBe(401);
       const page = await worker.fetch(new Request(`${O}/app`, { headers: { cookie: bad } }), e);
       expect(page.status).toBe(302);
       expect(page.headers.get('location')).toBe('/auth/start');
       expect((await worker.fetch(new Request(`${O}/`, { headers: { cookie: bad } }), e)).status).toBe(200);
     }
+  });
+  test('a failed sign-in clears the one-time state cookie', async () => {
+    const e = env();
+    const r = await worker.fetch(new Request(`${O}/auth/done?s=x`, { headers: { cookie: 'flisk_founder_state=abc' } }), e);
+    expect(r.status).toBe(302);
+    expect(r.headers.get('location')).toBe('/?signin=failed');
+    const cleared = r.headers.getSetCookie().find((c) => c.startsWith('flisk_founder_state='));
+    expect(cleared).toContain('Max-Age=0');
   });
   test('dev login only on localhost', async () => {
     const r = await worker.fetch(new Request('https://founder.flisk.si/auth/dev?login=x'), env());
@@ -110,6 +118,8 @@ describe('data', () => {
   test('pages carry strict security headers', async () => {
     const r = await worker.fetch(new Request(`${O}/`), env());
     expect(r.headers.get('content-security-policy')).toContain("frame-ancestors 'self' https://analytics.flisk.si");
+    expect(r.headers.get('content-security-policy')).toMatch(/font-src [^;]*https:\/\/flisk\.si/); // the shared bar's fonts
+    expect(r.headers.get('content-security-policy')).not.toMatch(/fonts\.(googleapis|gstatic)\.com/);
     expect(r.headers.get('x-frame-options')).toBeNull();
   });
 });

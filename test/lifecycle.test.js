@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { d1 } from './d1.js';
 import { approve, reject, runApproved, runNext, start, stop } from '../src/lifecycle.js';
-import { fitsCap, PUBLISH_KIND, workHash } from '../src/policy.js';
+import { fitsCap, PUBLISH_KIND, PUBLISH_KIND_SINCE, PUBLISH_TASK, workHash } from '../src/policy.js';
 import { caps, spent } from '../src/store.js';
 
 async function world(north_star = 'Customers') {
@@ -63,10 +63,14 @@ describe('lifecycle', () => {
     const rows = (await env.DB.prepare("SELECT note FROM meter WHERE note LIKE 'released%'").all()).results;
     expect(rows).toEqual([{ note: 'released: stop' }]);
   });
-  test('stop cancels queued work and approvals are then refused', async () => {
+  test('stop cancels queued work and leaves proposed work untouched while refusing approvals', async () => {
     const { env, me, now, b, w } = await world();
+    await approve(env, me, w, w.hash, now);
     await stop(env, me, b, now);
     expect(await status(env)).toBe('cancelled');
+    await env.DB.prepare("UPDATE work_items SET status = 'proposed', decided = NULL WHERE id = ?").bind(w.id).run();
+    await stop(env, me, b, now);
+    expect(await status(env)).toBe('proposed');
     expect((await approve(env, me, { ...w, status: 'proposed', b_status: 'stopped' }, w.hash, now)).error).toBe('business_stopped');
   });
   test('stop releases the money reserved for approved jobs, once', async () => {
@@ -87,6 +91,17 @@ describe('lifecycle', () => {
       { cost_usd: 0.2, note: 'reserved: Look around' },
       { cost_usd: -0.2, note: 'released: stop' },
     ]);
+  });
+
+  test('two concurrent approvals of the same job reserve cost only once (#126)', async () => {
+    const { env, me, now, b, w } = await world();
+    const [a, c] = await Promise.all([
+      approve(env, me, w, w.hash, now),
+      approve(env, me, w, w.hash, now),
+    ]);
+    expect([a, c].filter((r) => r.status === 'approved')).toHaveLength(1);
+    expect([a, c].filter((r) => r.error === 'already_decided')).toHaveLength(1);
+    expect((await spent(env, 'b1', now)).llm).toBe(0.2);
   });
 
   test('stop leaves proposed jobs and real cost rows untouched', async () => {
@@ -151,4 +166,23 @@ describe('only an explicit publish job puts the page online', () => {
     expect((await runApproved(env, me, 'w1', now)).status).toBe('done');
     expect(await sites(env)).toBe(1);
   });
+  // A stored stock job from before the publish kind: still proposed, so the owner approves the hash it was stored with.
+  async function storedStockJob(created) {
+    const env = { DB: d1() }, me = { id: 'u1' }, now = Date.now();
+    await env.DB.prepare('INSERT INTO businesses (id, user_id, name, one_liner, north_star, status, created) VALUES (?, ?, ?, ?, ?, ?, ?)').bind('b1', 'u1', 'acme', 'x', 'Customers', 'active', now).run();
+    await env.DB.prepare('INSERT INTO drafts (business_id, data, offline, updated) VALUES (?, ?, 1, ?)').bind('b1', JSON.stringify({ brand: 'Acme', headline: 'Hello' }), now).run();
+    const w = { ...PUBLISH_TASK, id: 'w1', business_id: 'b1', kind: 'engineering' };
+    w.hash = await workHash(w);
+    await env.DB.prepare('INSERT INTO work_items (id, business_id, kind, title, body, spend_kind, cost_usd, status, hash, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').bind(w.id, 'b1', w.kind, w.title, w.body, w.spend_kind, w.cost_usd, 'proposed', w.hash, created).run();
+    expect((await approve(env, me, { ...w, status: 'proposed', b_status: 'active' }, w.hash, now)).status).toBe('approved');
+    await runApproved(env, me, 'w1', now);
+    return env;
+  }
+  test('a stock job stored as engineering before the publish kind can be approved and goes online (#104)', async () => {
+    expect(await sites(await storedStockJob(PUBLISH_KIND_SINCE - 1))).toBe(1);
+  });
+  test('the same text as an engineering job made later publishes nothing', async () => {
+    expect(await sites(await storedStockJob(PUBLISH_KIND_SINCE))).toBe(0);
+  });
 });
+

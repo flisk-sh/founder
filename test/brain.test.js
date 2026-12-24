@@ -10,7 +10,7 @@ const fakeAI = (reply) => ({ fetch: async (_u, o) => new Response(JSON.stringify
 const env = (ai) => ({ DB: d1(), SESSION_SECRET: 's', DEV_LOGIN: '1', ...(ai ? { INFERENCE: ai, INFERENCE_KEY: 'k' } : {}) });
 async function signIn(e, login = 'alice') {
   const r = await worker.fetch(new Request(`${O}/auth/dev?login=${login}`), e);
-  return r.headers.getSetCookie().find((c) => c.startsWith('fdr_s=')).split(';')[0];
+  return r.headers.getSetCookie().find((c) => c.startsWith('flisk_founder=')).split(';')[0];
 }
 const req = (e, c, path, method = 'GET', body) => worker.fetch(new Request(O + path, { method, headers: { cookie: c, origin: O, ...(body ? { 'content-type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined }), e);
 
@@ -272,7 +272,10 @@ describe('a declined idea', () => {
     const e = env(fakeAI(() => JSON.stringify({ refused: 'Selling fake reviews is not allowed.' }))), c = await signIn(e);
     const r = await req(e, c, '/api/onboard', 'POST', { idea: 'sell fake five star reviews for shops' });
     expect(r.status).toBe(422);
-    expect((await r.json()).error).toBe('declined');
+    const body = await r.json();
+    expect(body.error).toBe('declined');
+    expect(body.reason).toBe('Selling fake reviews is not allowed.');
+    expect(body.hint).toBe('Selling fake reviews is not allowed.');
     expect((await (await req(e, c, '/api/me')).json()).businesses.length).toBe(0);
   });
   test('onboard returns the refusal reason and a normal idea is unchanged', async () => {
