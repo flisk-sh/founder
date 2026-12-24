@@ -1,4 +1,4 @@
-import {call, money, nJobs, SPEND_LABEL} from './client.js';
+import {call, draftNote, money, moneyIn, nJobs, SPEND_LABEL} from './client.js';
 import {useBusiness} from './useBusiness.js';
 import EdgePanel from './EdgePanel.jsx';
 import {useCallback, useEffect, useRef, useState} from 'react';
@@ -45,7 +45,8 @@ const ic = (I) => <Icon icon={I} size="sm" />;
 const plain = (t) => String(t || '').replace(/\s*\(up to [^)]*\)/, '');
 const ago = (t) => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' d ago'; };
 const path = () => location.pathname.replace(/\/+$/, '');
-const CHAT_ORIGIN = 'https://chat.flisk.si';
+// Says it was copied only when the browser really copied it.
+const copy = (text, done, say) => { navigator.clipboard?.writeText(text).then(() => say(done), () => say('Could not copy')); };
 const STATUS = {active: ['success', 'Working'], paused: ['neutral', 'Not started'], stopped: ['error', 'Stopped']};
 // What each logged action means, in plain words.
 // Live pages are at <name>.app.flisk.si; in local dev the same page is at <this host>/s/<name>.
@@ -54,12 +55,19 @@ const siteLabel = (name) => siteUrl(name).replace(/^https?:\/\//, '');
 // The short link's state from the server: on, off, taken (the name belongs to another flisk.si site) or error.
 const SHORT = {on: 'online', taken: 'not available for this name', error: 'could not be checked, try again later'};
 const shortNote = (site) => site?.published ? SHORT[site.short] || 'coming soon' : 'goes online with your page';
-const DID = {retry: 'Back in your list', unpublished: 'Taken offline', signup_removed: 'Email removed', created: 'Plan made', approved: 'You said yes', rejected: 'You said no', started: 'Started', stopped: 'Stopped', done: 'Done', failed: 'Did not work', running: 'Working on it', caps: 'Limits changed', settings: 'Details changed', proposed: 'New job suggested', deleted: 'Deleted'};
+const DID = {retry: 'Back in your list', unpublished: 'Taken offline', signup_removed: 'Email removed', created: 'Plan made', approved: 'You said yes', withdrawn: 'You took back your yes', rejected: 'You said no', started: 'Started', stopped: 'Stopped', done: 'Done', failed: 'Did not work', running: 'Working on it', caps: 'Limits changed', settings: 'Details changed', proposed: 'New job suggested', deleted: 'Deleted'};
 
-const KIND_ICON = {engineering: BoltIcon, research: LightBulbIcon, growth: ChartBarIcon, ops: ClipboardDocumentListIcon};
+const KIND_ICON = {engineering: BoltIcon, publish: BoltIcon, research: LightBulbIcon, growth: ChartBarIcon, ops: ClipboardDocumentListIcon};
 
 // ---------- signed out ----------
 function Landing() {
+  const signinFailed = typeof location !== 'undefined' && new URLSearchParams(location.search).get('signin') === 'failed';
+  useEffect(() => {
+    if (!signinFailed) return;
+    const url = new URL(location.href);
+    url.searchParams.delete('signin');
+    history.replaceState(null, '', url.pathname + url.search + url.hash);
+  }, [signinFailed]);
   const steps = [
     [LightBulbIcon, '1. Tell us about your business', 'A sentence is enough, like “a family pizzeria near the station”. You get a plan, a simple web page and the first jobs.'],
     [ShieldCheckIcon, '2. Say yes or no', 'Every job shows what it costs. Nothing is done, paid, sent or put online until you say yes.'],
@@ -73,6 +81,7 @@ function Landing() {
           <Badge label="Free to try" variant="blue" icon={ic(SparklesIcon)} />
           <h1>A helper for your business that always asks first</h1>
           <Text color="secondary">For restaurants, cafés, shops and new ideas. It writes a plan, makes a simple web page and does only the jobs you say yes to. You stay in charge of every step and every dollar.</Text>
+          {signinFailed && <Banner status="error" title="Sign-in did not finish" description="GitHub sent you back without a session, so nothing was changed. Press Sign in to start again. If it keeps happening, ask us on Discord." />}
           <Button label="Sign in to start" variant="primary" size="lg" href="/auth/start" icon={ic(ArrowRightIcon)} />
           <Text type="supporting" color="secondary">For now you sign in with a free GitHub account. Signing in with your email is coming soon.</Text>
           <HStack gap={2} wrap="wrap" hAlign="center">{trust.map((t) => <Badge key={t} label={t} icon={ic(CheckIcon)} />)}</HStack>
@@ -97,7 +106,7 @@ function Onboard({onCreated}) {
   };
   if (busy) return (
     <div className="page narrow"><Card><VStack gap={4}>
-      <HStack gap={2} align="center"><Avatar name="Founder" size="small" /><Heading level={2}>Making your plan</Heading></HStack>
+      <HStack gap={2} align="center"><Avatar name="Founder" size="sm" /><Heading level={2}>Making your plan</Heading></HStack>
       <ProgressBar label="Making your plan" isLabelHidden isIndeterminate />
       <VStack gap={2}>{STEPS.map((s, i) => <HStack key={s} gap={2} align="center"><Icon icon={i < Math.min(tick, STEPS.length) ? CheckCircleIcon : ClockIcon} size="sm" /><Text color={i < tick ? 'primary' : 'secondary'}>{s}</Text></HStack>)}</VStack>
       <Text type="supporting" color="secondary">Nothing is put online, sent or paid. You check everything next.</Text>
@@ -125,12 +134,12 @@ function TaskRow({w, act, ask}) {
   const [open, setOpen] = useState(false);
   const st = {proposed: null, approved: ['You said yes', 'blue'], running: ['Working…', 'blue'], done: ['Done', 'green'], failed: ['Did not work', 'red'], rejected: ['You said no', 'neutral'], cancelled: ['Stopped', 'neutral']}[w.status];
   const yes = () => act('/api/work/' + w.id + '/approve', 'POST', {hash: w.hash}, 'You said yes to “' + w.title + '”');
-  const no = () => act('/api/work/' + w.id + '/reject', 'POST', {}, 'You said no to “' + w.title + '”');
+  const no = () => act('/api/work/' + w.id + '/reject', 'POST', {}, w.status === 'approved' ? 'You took back your yes to “' + w.title + '”' : 'You said no to “' + w.title + '”');
   const now = () => act('/api/work/' + w.id + '/run', 'POST', {}, 'Done: ' + w.title);
   const again = () => act('/api/work/' + w.id + '/retry', 'POST', {}, '“' + w.title + '” is back in your list. Say yes to try again.');
   const items = [
     ...(w.status === 'proposed' ? [{label: 'Yes, do this', icon: CheckIcon, onClick: yes}, {label: 'No, skip it', icon: XMarkIcon, onClick: no}, {type: 'divider'}] : []),
-    ...(w.status === 'approved' ? [{label: 'Do it now', icon: PlayIcon, onClick: now}, {type: 'divider'}] : []),
+    ...(w.status === 'approved' ? [{label: 'Do it now', icon: PlayIcon, onClick: now}, {label: 'Take back my yes', icon: XMarkIcon, onClick: no}, {type: 'divider'}] : []),
     ...(w.status === 'failed' ? [{label: 'Try again', icon: PlayIcon, onClick: again}, {type: 'divider'}] : []),
     {label: 'Ask the assistant about it', icon: ChatBubbleOvalLeftIcon, onClick: () => ask('About the job “' + w.title + '”: ')},
     {label: open ? 'Hide details' : 'Show details', icon: InformationCircleIcon, onClick: () => setOpen(!open)},
@@ -154,7 +163,9 @@ function TaskRow({w, act, ask}) {
           {w.status === 'proposed' && <span className="task-act">
             <Button label="Yes" icon={ic(CheckIcon)} size="sm" variant="primary" onClick={yes} />
             <Button label="No" size="sm" variant="secondary" onClick={no} /></span>}
-          {w.status === 'approved' && <Button label="Do it now" size="sm" variant="secondary" icon={ic(PlayIcon)} onClick={now} />}
+          {w.status === 'approved' && <span className="task-act">
+            <Button label="Do it now" size="sm" variant="secondary" icon={ic(PlayIcon)} onClick={now} />
+            <Button label="Take back" size="sm" variant="ghost" onClick={no} /></span>}
           {w.status === 'failed' ? <span className="task-act"><Badge label={st[0]} variant={st[1]} /><Button label="Try again" size="sm" variant="secondary" onClick={again} /></span>
             : st && w.status !== 'approved' && <Badge label={st[0]} variant={st[1]} />}
         </div>
@@ -197,7 +208,7 @@ function Queue({d, act, run, ask, adding, setAdding}) {
       </div>
       {adding && <ProposeForm d={d} act={act} onDone={() => setAdding(false)} />}
       {waiting.map((w) => <TaskRow key={w.id} w={w} act={act} ask={ask} />)}
-      {queued.length > 0 && <div className="queue-sub">You said yes · starts when you press Start</div>}
+      {queued.length > 0 && <div className="queue-sub">You said yes · runs one at a time while the business is on</div>}
       {queued.map((w) => <TaskRow key={w.id} w={w} act={act} ask={ask} />)}
       {done.length > 0 && <div className="queue-sub">Done</div>}
       {done.map((w) => <TaskRow key={w.id} w={w} act={act} ask={ask} />)}
@@ -224,8 +235,11 @@ function Website({d, big}) {
   useEffect(() => { fetch('/app/b/' + b.id + '/preview').then((r) => (r.ok ? r.text() : '')).then(setHtml).catch(() => setHtml('')); }, [b.id, d.draft?.headline]);
   if (!d.draft) return <div className="browser empty"><Text color="secondary">No web page yet.</Text></div>;
   return (
+    <>
     <div className={'browser' + (big ? ' big' : '')}><div className="browser-bar"><span /><span /><span /><em>{siteLabel(b.name)}</em><b>{d.site?.published ? 'Online' : 'Draft · not online yet'}</b></div>
       <iframe title={'Web page draft for ' + b.name} srcDoc={html} sandbox="" referrerPolicy="no-referrer" /></div>
+      {draftNote(d.draft) && <Text type="supporting" color="secondary">{draftNote(d.draft)}</Text>}
+    </>
   );
 }
 
@@ -305,11 +319,11 @@ function FinancePanel({d}) {
     {bar !== undefined && <Text type="supporting" color="secondary">{note}</Text>}
   </VStack></Card>;
   return (
-    <EdgePanel edge="top" title="Finances" summary={`${money(d.revenue || 0)} in · ${money(spent)} spent of ${money(limit)} this month`}>
+    <EdgePanel edge="top" title="Finances" summary={`${moneyIn(d)} · ${money(spent)} spent of ${money(limit)} this month`}>
       <div style={{padding: 12}}><VStack gap={3}>
       <Report d={d} />
       <Grid columns={{minWidth: 200}} gap={3}>
-        {tile('Money in', money(d.revenue || 0), d.revenue ? 'this month' : 'no sales yet')}
+        {tile('Money in', d.revenue == null ? 'Not tracked' : money(d.revenue), d.revenue == null ? 'not tracked yet' : d.revenue ? 'this month' : 'no sales yet')}
         {tile('Waiting for your yes', money(ask), nJobs(waiting.length))}
         {tile('Spent in total', money(spent), `of ${money(limit)} limit`, limit ? Math.min(100, Math.round(100 * spent / limit)) : 0)}
         {Object.keys(SPEND_LABEL).map((k) => { const sp = Math.max(0, d.spent[k] || 0), cap = d.caps[k] || 0;
@@ -322,6 +336,7 @@ function FinancePanel({d}) {
 // Left monitor: what goes INTO the assistant. The Astryx kanban template: muted Card lanes, StatusDot headers, cards with a MoreMenu to move them.
 // Each kind of job is done by a role, like a small team: the Jobs lanes can be filtered by it.
 const ROLE = {engineering: 'Builder', research: 'Researcher', growth: 'Growth', ops: 'Operations'};
+const JOB_ROLE = {...ROLE, publish: 'Builder'};
 const LANES = [['Needs your answer', 'warning', ['proposed'], InboxIcon], ['You said yes', 'accent', ['approved', 'running'], PlayIcon], ['Done', 'success', ['done', 'failed'], CheckCircleIcon]];
 function KanbanPanel({d, act}) {
   const [role, setRole] = useState('all');
@@ -338,7 +353,7 @@ function KanbanPanel({d, act}) {
             <HStack hAlign="between" vAlign="center"><HStack gap={2} vAlign="center"><StatusDot variant={variant} label={name} /><Heading level={4} accessibilityLevel={2}>{name}</Heading></HStack><Text type="supporting" color="secondary" hasTabularNumbers>{items.length}</Text></HStack>
             {items.length === 0 && <EmptyState isCompact icon={<Icon icon={I} size="lg" color="secondary" />} title="Nothing here" />}
             {items.map((w) => <Card key={w.id} padding={3}><VStack gap={2}>
-              <HStack hAlign="between" vAlign="start"><HStack gap={1} wrap="wrap"><Badge label={ROLE[w.kind] || w.kind} /><Badge label={money(w.cost_usd)} />{w.source === 'night' && <Badge label="Overnight idea" variant="blue" />}{w.status === 'failed' && <Badge label="Did not work" variant="red" />}{w.status === 'running' && <Badge label="Working…" variant="blue" />}</HStack>
+              <HStack hAlign="between" vAlign="start"><HStack gap={1} wrap="wrap"><Badge label={JOB_ROLE[w.kind] || w.kind} /><Badge label={money(w.cost_usd)} />{w.source === 'night' && <Badge label="Overnight idea" variant="blue" />}{w.status === 'failed' && <Badge label="Did not work" variant="red" />}{w.status === 'running' && <Badge label="Working…" variant="blue" />}</HStack>
                 {w.status === 'proposed' && <MoreMenu label="Job actions" size="sm" items={[{label: 'Yes, do this', onClick: () => yes(w)}, {label: 'No, skip it', onClick: () => no(w)}]} />}</HStack>
               <Heading level={4} accessibilityLevel={3}>{w.title}</Heading>
               {w.status === 'proposed' && <HStack gap={2}><Button label="Yes" size="sm" variant="primary" onClick={() => yes(w)} /><Button label="No" size="sm" variant="ghost" onClick={() => no(w)} /></HStack>}
@@ -439,7 +454,7 @@ function Chat({d, reload, text, setText, inputRef}) {
       </div>
 
       <form onSubmit={send} className="chat-in">
-        <TextArea ref={inputRef} label="Message your assistant" isLabelHidden value={text} onChange={setText} rows={2} placeholder="Ask your assistant anything…" onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } }} />
+        <TextArea ref={inputRef} label="Message your assistant" isLabelHidden value={text} onChange={setText} rows={2} placeholder="Ask your assistant anything…" onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void send(); } }} />
         <Button label="Send" variant="primary" type="submit" isDisabled={busy || !text.trim()} icon={ic(ArrowUpIcon)} />
       </form>
     </div>
@@ -450,36 +465,35 @@ function Business({id, onChange, onDeleted, businesses, go}) {
   const [drawer, setDrawer] = useState(''), [palette, setPalette] = useState(false);
   const [text, setText] = useState(''), [adding, setAdding] = useState(false), [doc, setDoc] = useState(null), inputRef = useRef(null), toast = useToast();
   const say = (body) => toast({body, autoHideDuration: 4000});
-  const {d, busy, load, run, act, start, stop, approve, yesAll: yesAllOf, setCap} = useBusiness(id, {say, onChange});
-  // The chat on the right is chat.flisk.si/embed. It takes the business as context, and a question to put in its box.
-  const chatRef = useRef(null);
-  const toChat = (msg) => chatRef.current?.contentWindow?.postMessage(msg, CHAT_ORIGIN);
-  const askNow = (t) => { toChat({type: 'chat:fill', text: t}); say('“' + t + '” is in the chat on the right. Press Send.'); };
-  const ask = (t) => { if (t) askNow(t); };
-  useEffect(() => {
-    if (!d) return undefined;
-    const b = d.business;
-    const context = [`My business: ${b.name}. ${b.one_liner || ''}`, b.north_star ? `I count success as: ${b.north_star}.` : '', b.vision || '',
-      'Jobs so far: ' + (d.work.map((w) => `${w.title} (${w.status})`).join('; ') || 'none') + '.',
-      'I am not technical: answer in plain everyday words, about my business.'].filter(Boolean).join('\n');
-    const send = () => toChat({type: 'chat:context', context, suggestions: SUGGEST.map(([t]) => t)});
-    const on = (e) => { if (e.origin === CHAT_ORIGIN && e.data?.type === 'chat:ready') send(); };
-    addEventListener('message', on);
-    send(); // the chat may already be loaded (after a reload of this business)
-    return () => removeEventListener('message', on);
-  }, [d]);
+  const {d, busy, load, loadStatus, loadError, run, act, start, stop, approve, yesAll: yesAllOf, setCap} = useBusiness(id, {say, onChange});
+  // The chat on the right is Founder's own: a request becomes proposed jobs through its own API,
+  // so nothing depends on another site being open or on a postMessage contract that no longer exists.
+  const askNow = (t) => { if (t) setText(t); inputRef.current?.focus?.(); if (t) say('“' + t + '” is in the chat on the right. Press Send.'); };
+  const ask = (t) => { if (t) askNow(t); else askNow(''); };
   useHotkeys([
     {keys: 'mod+k', allowInInputs: true, onPress: () => setPalette((x) => !x)},
     {keys: '/', onPress: () => inputRef.current?.focus?.()},
   ]);
+  if (!d && loadStatus === 'error') return (
+    <div className="page narrow" role="alert">
+      <VStack gap={3}>
+        <Heading level={1}>We could not load this business</Heading>
+        <Text color="secondary">{loadError}</Text>
+        <HStack gap={2}>
+          <Button label="Try again" size="sm" variant="primary" onClick={load} />
+          <Button label="Back to my businesses" size="sm" variant="ghost" href="/app" />
+        </HStack>
+      </VStack>
+    </div>
+  );
   if (!d) return <div className="page"><Text color="secondary">Loading…</Text></div>;
   const b = d.business, working = b.status === 'active' && d.work.some((w) => w.status === 'approved' || w.status === 'running');
   // Started but nothing queued: it is on and waiting for the next yes, not working.
   const [dot, label] = b.status === 'active' && !working ? ['neutral', 'Ready'] : STATUS[b.status] || STATUS.paused;
-  const waiting = d.work.filter((w) => w.status === 'proposed'), done = d.work.filter((w) => w.status === 'done').length, failed = d.work.filter((w) => w.status === 'failed').length;
+  const waiting = d.work.filter((w) => w.status === 'proposed'), done = d.jobs?.done ?? d.work.filter((w) => w.status === 'done').length, total = d.jobs?.total ?? d.work.length, failed = d.work.filter((w) => w.status === 'failed').length;
   const spent = Math.max(0, Object.values(d.spent).reduce((x, c) => x + c, 0)), limit = Object.values(d.caps).reduce((x, c) => x + c, 0);
   const yesAll = () => yesAllOf(waiting);
-  const copyAddr = () => { navigator.clipboard?.writeText(siteUrl(b.name)); say('Address copied'); };
+  const copyAddr = () => { copy(siteUrl(b.name), 'Address copied', say); };
   const download = () => { location.href = '/api/businesses/' + b.id + '/export'; };
   // The next useful thing to do, instead of a row of zeros.
   const next = b.status === 'stopped' ? 'Everything is stopped. Press Start when you want to go on.'
@@ -547,21 +561,21 @@ function Business({id, onChange, onDeleted, businesses, go}) {
           <div className="agent">
             <pre className="face">{working ? '( ^ ‿ ^ )' : b.status === 'stopped' ? '( - _ - )' : '( o ‿ o )'}</pre>
             <div><b>{working ? 'Working' : b.status === 'active' ? 'Ready' : b.status === 'stopped' ? 'Stopped' : 'Waiting for you'}</b>
-              <Text type="supporting" color="secondary">{working ? 'Doing the jobs you said yes to. Press STOP at the top to halt it.' : b.status === 'active' ? 'New jobs you say yes to start right away.' : `${done} of ${nJobs(d.work.length)} done so far.`}</Text></div>
+              <Text type="supporting" color="secondary">{working ? 'Doing the jobs you said yes to. Press STOP at the top to halt it.' : b.status === 'active' ? 'New jobs you say yes to start right away.' : `${done} of ${nJobs(total)} done so far.`}</Text></div>
           </div>
           <div className="sec-h"><h3>Business</h3><button className="link" onClick={() => setDrawer('details')}>Change</button></div>
           <dl className="nums">
             <dt>Your goal</dt><dd>{b.north_star || 'not set'}</dd>
-            <dt>Jobs done</dt><dd>{done} <em>of {d.work.length}</em></dd>
-            <dt>Money in</dt><dd>$0 <em>no sales yet</em></dd>
+            <dt>Jobs done</dt><dd>{done} <em>of {total}</em></dd>
+            <dt>Money in</dt><dd>{d.revenue == null ? 'not tracked yet' : money(d.revenue)}</dd>
           </dl>
           <div className="sec-h"><h3>Monthly limits</h3><span className="sub">it can never spend more</span><button className="link" onClick={() => setDrawer('details')}>Change</button></div>
           <table className="tbl"><thead><tr><th>For</th><th>Limit</th><th>Spent</th><th>Left</th></tr></thead>
             <tbody>{Object.keys(SPEND_LABEL).map((k) => <tr key={k}><td>{SPEND_LABEL[k]}</td><td>{d.caps[k] ? money(d.caps[k]) : 'off'}</td><td>{money(Math.max(0, d.spent[k]))}</td><td>{money(Math.max(0, d.caps[k] - Math.max(0, d.spent[k])))}</td></tr>)}</tbody></table>
           {/* From the businesses diagrams: scorecard verdict (keep / change / stop / grow), given addresses, guardrails. */}
           <div className="sec-h"><h3>How it is going</h3><span className="sub">checked after each batch of jobs</span></div>
-          <div className="verdict"><b>{done === 0 ? 'Too early to tell' : 'Keep going'}</b>
-            <Text type="supporting" color="secondary">{done === 0 ? 'After the first jobs, you get one clear answer: keep going, change course, grow, or stop.' : 'No sales yet, so the advice is to keep going. You will see "grow" once customers come.'}</Text></div>
+          <div className="verdict"><b>{done === 0 ? 'Too early to tell' : 'No verdict yet'}</b>
+            <Text type="supporting" color="secondary">{done === 0 ? 'After the first jobs, you get one clear answer: keep going, change course, grow, or stop.' : 'Sales are not tracked yet, so no keep, change, grow or stop call is made.'}</Text></div>
           <div className="sec-h"><h3>Your addresses</h3><span className="sub">kept for you</span></div>
           <dl className="nums addr">
             <dt>Web page</dt><dd>{d.site?.published ? <a href={siteUrl(b.name)} target="_blank" rel="noopener">{siteLabel(b.name)}</a> : siteLabel(b.name)} <em>{d.site?.published ? 'online' : 'not online yet'}</em></dd>
@@ -587,7 +601,7 @@ function Business({id, onChange, onDeleted, businesses, go}) {
             {!d.work.some((w) => w.result) && <li className="muted">Finished jobs appear here as documents you can read and copy.</li>}
           </ul>
           <div className="sec-h"><h3>People who want to hear from you</h3><span className="sub">{d.site?.signups_total ?? d.site?.signups.length ?? 0}</span>
-            {d.site?.signups.length > 0 && <button className="link" onClick={() => { navigator.clipboard?.writeText(d.site.signups.map((x) => x.email).join('\n')); say('Emails copied'); }}>{(d.site?.signups_total ?? 0) > d.site.signups.length ? `Copy newest ${d.site.signups.length}` : 'Copy all'}</button>}</div>
+            {d.site?.signups.length > 0 && <button className="link" onClick={() => copy(d.site.signups.map((x) => x.email).join('\n'), 'Emails copied', say)}>{(d.site?.signups_total ?? 0) > d.site.signups.length ? `Copy newest ${d.site.signups.length}` : 'Copy all'}</button>}</div>
           {d.site?.signups.length
             ? <table className="tbl"><tbody>{d.site.signups.slice(0, 6).map((x) => <tr key={x.email}><td>{x.email}</td><td><em>{ago(x.at)}</em></td><td><button className="link" aria-label={'Remove ' + x.email} onClick={() => call('/api/businesses/' + b.id + '/signups', 'DELETE', {email: x.email}).then(load)}>Remove</button></td></tr>)}</tbody></table>
             : <Text type="supporting" color="secondary">{d.site?.published ? 'When visitors leave their email on your page, it shows here.' : 'Once your page is online, visitors can leave their email and it shows here.'}</Text>}
@@ -615,7 +629,7 @@ function Business({id, onChange, onDeleted, businesses, go}) {
             ? <button className="link" onClick={() => setDoc({title: w.title, body: w.result})}>Read the drafts: {w.title}</button>
             : <Text type="supporting" color="secondary">{w ? 'Say yes to “' + w.title + '” and the drafts appear here. You post them yourself.' : 'Ask for posts and the drafts appear here. You post them yourself.'}</Text>; })()}
         </section>
-        <aside className="board-chat"><iframe ref={chatRef} className="chat-frame" title="Chat with your assistant" src={CHAT_ORIGIN + '/embed'} allow="clipboard-write; microphone" /></aside>
+        <aside className="board-chat"><Chat d={d} reload={load} text={text} setText={setText} inputRef={inputRef} /></aside>
       </div>
       <PeoplePanel d={d} />
       </div>
@@ -623,7 +637,7 @@ function Business({id, onChange, onDeleted, businesses, go}) {
       </div>
       <Drawer isOpen={!!doc} onOpenChange={(o) => !o && setDoc(null)} label={doc?.title || 'Document'} side="end" width={640}>
         <DrawerHeader title={doc?.title || ''} onOpenChange={(o) => !o && setDoc(null)} hasDivider
-          endContent={<Button label="Copy" size="sm" variant="ghost" icon={ic(ClipboardIcon)} onClick={() => { navigator.clipboard?.writeText(doc?.body || ''); say('Copied'); }} />} />
+          endContent={<Button label="Copy" size="sm" variant="ghost" icon={ic(ClipboardIcon)} onClick={() => copy(doc?.body || '', 'Copied', say)} />} />
         <div style={{padding: 20}}><Markdown>{doc?.body || ''}</Markdown></div>
       </Drawer>
       <CommandPalette isOpen={palette} onOpenChange={setPalette} label="Search and do anything" searchSource={source} value="" emptySearchText="Nothing found. Try “yes”, “limit” or “page”."
@@ -688,7 +702,7 @@ export default function App() {
         {me.businesses.length < 3 && <Button label="Add a business" size="sm" variant={p === '/app/new' ? 'primary' : 'ghost'} icon={ic(PlusIcon)} onClick={() => go('/app/new')} />}
         <span style={{flex: 1}} />
         <button className="topbar-link" onClick={() => go('/app/safety')}><Icon icon={LockClosedIcon} size="sm" /><span>How we keep you safe</span></button>
-        <span className="topbar-user"><Avatar name={me.user.login} size="small" /><span data-flisk-login="">{me.user.login}</span><a href="/auth/out">Sign out</a></span>
+        <span className="topbar-user"><Avatar name={me.user.login} size="sm" /><span data-flisk-login="">{me.user.login}</span><a href="/auth/out">Sign out</a></span>
       </header>
       <main className="app-main">{view}</main>
     </div>

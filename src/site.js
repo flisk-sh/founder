@@ -1,3 +1,4 @@
+// gel:no-site-chrome serves the founder's own web page
 // The owner's public web page: <name>.app.flisk.si (and /s/<name> on any host, for local dev).
 // Only a page the owner put online (a finished "Put your web page online" job) is served. Free: it runs in this Worker.
 // Visitors can leave an email ("tell me when it opens"); page views are counted per day, with no cookies and no IP stored.

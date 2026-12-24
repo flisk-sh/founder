@@ -10,7 +10,7 @@
 - **Website draft:** rendered from escaped data in a sandboxed frame. Not published.
 
 - Sign in with GitHub through [login.flisk.si](https://login.flisk.si). Each person sees only their own businesses; anyone else gets 404.
-- Start a business: claim a name (`<name>.app.flisk.si`, `<name>.flisk.si`, `<name>@app.flisk.si` are reserved; not live yet). It starts **paused**.
+- Start a business: claim a name. Once you put the web page online it is at `<name>.app.flisk.si`, and a short link `<name>.flisk.si` follows when Cloudflare sets it up. `<name>@app.flisk.si` for email is coming soon. It starts **paused**.
 - Scorecard: north star, GEL score, revenue, spend against caps.
 - Tasks: proposed → approved or rejected. An approval covers one exact item (SHA-256 of its text, kind and cost) once.
 - Budgets: monthly caps for AI models, ads, hosting and email. An approved amount is reserved at once, so two approvals cannot pass a cap together. Ads start at $0 (off).
@@ -21,9 +21,9 @@ Not yet: real builds and deploys through fleet, mail, payments, ads. Those are t
 
 ## Safety
 
-- Strict CSP (scripts only from this site and flisk.si), `frame-ancestors 'none'`, `X-Frame-Options: DENY`, no referrer.
-- Changes need a same-origin `Origin` header and a JSON body, so a cross-site form cannot act with your cookie.
-- Session cookie is HMAC-signed, `HttpOnly`, `Secure`, 14 days. `/auth/dev` works only on localhost with `DEV_LOGIN=1`.
+- Strict CSP: scripts only from this site, flisk.si and flisk.sh. The cabinet can be framed only by itself and analytics.flisk.si (`frame-ancestors 'self' https://analytics.flisk.si`). Public pages (`<name>.app.flisk.si`) use `frame-ancestors 'none'`. No referrer.
+- Changes need an `Origin` header of this site and a JSON body, so a cross-site form cannot act with your cookie.
+- The session cookie is `__Host-flisk_founder` (HMAC-signed, `HttpOnly`, `Secure`, 14 days); the sign-in cookie is `__Host-flisk_founder_state`. Both come from `src/flisk-session.js`, shared by Flisk sites: change it in flisk-sh/gel, never here. `PUBLIC_ORIGIN`, `SESSION_SECRET` and `LOGIN_PUBLIC_KEY` are its settings. `/auth/dev` works only on localhost with `DEV_LOGIN=1`.
 - Reserved names (product names like `login`, `chat`, `www`) can never be claimed.
 
 ## Run it

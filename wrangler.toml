@@ -1,5 +1,5 @@
-# founder.flisk.si: the private cabinet. Deploy by hand: bunx wrangler@4 deploy (the user's call).
-# Secrets: SESSION_SECRET, INFERENCE_KEY (inference.flisk.si fallback). Model: Workers AI first.
+# founder.flisk.si: the private cabinet. Deployed by .github/workflows/deploy.yml on merge to main (or by hand: bunx wrangler@4 deploy).
+# Secrets: SESSION_SECRET, INFERENCE_KEY (inference.flisk.si fallback). Models: inference only.
 # Secret: SESSION_SECRET (wrangler secret put SESSION_SECRET). Rotating it signs everyone out, nothing else.
 name = "flisk-founder"
 main = "src/index.js"
@@ -12,22 +12,26 @@ routes = [
   { pattern = "app.flisk.si", custom_domain = true },
 ]
 
+# Static files are answered by Cloudflare itself and do not count as Worker requests.
+[assets]
+directory = "./public"
+
 [vars]
 # Short links (src/shortlink.js) also need the secret CF_API_TOKEN: Account Workers Scripts Edit, Zone flisk.si DNS Edit + Zone Read.
 CF_ACCOUNT_ID = "c915f3c6b9723a048ba92206a8fe62fd"
+PUBLIC_ORIGIN = "https://founder.flisk.si"
+# The public half of login.flisk.si's signing key (https://login.flisk.si/key). Not a secret.
 LOGIN_PUBLIC_KEY = "g_3cGlqaMDf4mM4Bgfv8EO6js7yW_bcSW7cOUpSwLc0"
 
-# Overnight idea: one proposed job per started business (src/nightly.js). It never runs or spends anything.
-[triggers]
-crons = ["0 3 * * *"]
+# Overnight idea (src/nightly.js, scheduled() in src/index.js) is OFF: the Cloudflare Free plan allows 5 cron triggers per account and they are all used.
+# To turn it back on, free a slot or move to Workers Paid, then add:
+# [triggers]
+# crons = ["0 3 * * *"]
 
 [[d1_databases]]
 binding = "DB"
 database_name = "founder"
 database_id = "cf12568d-9ba8-4b12-9690-ad66b7ba8545"
-
-[ai]
-binding = "AI"
 
 [[services]]
 binding = "INFERENCE"

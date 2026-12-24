@@ -8,7 +8,7 @@ const O = 'http://localhost';
 async function setup() {
   const e = { DB: d1(), SESSION_SECRET: 'test-secret', DEV_LOGIN: '1' };
   const r = await worker.fetch(new Request(`${O}/auth/dev?login=alice`), e);
-  const c = r.headers.getSetCookie().find((x) => x.startsWith('fdr_s=')).split(';')[0];
+  const c = r.headers.getSetCookie().find((x) => x.startsWith('flisk_founder=')).split(';')[0];
   const req = (path, method = 'GET', body) => worker.fetch(new Request(O + path, { method, headers: { cookie: c, origin: O, ...(body ? { 'content-type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined }), e);
   const id = (await (await req('/api/businesses', 'POST', { name: 'acme', one_liner: 'x', north_star: 'Customers' })).json()).id;
   return { e, req, id };
@@ -41,6 +41,24 @@ describe('A/B test', () => {
     const after = await (await req(`/api/businesses/${id}`)).json();
     expect(after.draft.headline).toBe('New <b>headline</b>');
     expect((await (await visit(e, () => 0.1)).text())).toContain('New &#60;b&#62;headline');
+  });
+  test('taking the page offline ends a running A/B test and republishing does not resume it', async () => {
+    const { e, req, id } = await setup();
+    await e.DB.prepare('INSERT INTO sites (business_id, data, published) VALUES (?, ?, 1)').bind(id, page).run();
+    await e.DB.prepare('INSERT INTO drafts (business_id, data, offline, updated) VALUES (?, ?, 0, 1)').bind(id, page).run();
+    expect((await req(`/api/businesses/${id}/experiment`, 'POST', { headline: 'New headline' })).status).toBe(200);
+
+    expect((await req(`/api/businesses/${id}/unpublish`, 'POST', {})).status).toBe(200);
+    const d = await (await req(`/api/businesses/${id}`)).json();
+    expect(d.site.published).toBeNull();
+    expect(d.experiment.running).toBe(false);
+    expect(d.experiment.ended).toBeNumber();
+    expect(d.experiment.winner).toBeNull();
+    expect(d.audit.some((a) => (a.summary ?? a.text ?? a.detail) === 'A/B test ended (page went offline).') || JSON.stringify(d.audit).includes('A/B test ended (page went offline).')).toBe(true);
+
+    // Republishing must not resume the old B variant.
+    await e.DB.prepare('INSERT INTO sites (business_id, data, published) VALUES (?, ?, 2)').bind(id, page).run();
+    expect(await (await visit(e, () => 0.9)).text()).toContain('Old headline');
   });
 });
 

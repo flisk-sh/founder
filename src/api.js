@@ -1,23 +1,57 @@
 // The cabinet API. Every query is scoped to the signed-in user; another user's business answers 404, never 403.
+import { fromOurPages } from './auth.js';
 import { chat, onboard } from './brain.js';
 import { endExperiment, experimentStats, siteStats, startExperiment } from './site.js';
 import { syncShortLink } from './shortlink.js';
-import { approve, reject, retry, runNow, start, stop } from './lifecycle.js';
+import { approve, reject, retry, runNext, runNow, start, stop } from './lifecycle.js';
 import { audit, caps, own, spent } from './store.js';
 import { checkName, HOLD_MS, KINDS, SPEND, workHash } from './policy.js';
 
 const id = () => crypto.randomUUID();
 export const json = (status, body, extra = {}) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...extra } });
-const err = (status, code) => json(status, { error: code });
+// Every error body carries the same 'error' value as before, plus a stable snake_case 'code' (the same value) and a one-sentence 'hint' for people and agents.
+export const HINTS = {
+  bad_origin: 'Send changes from the Founder page itself; requests from other sites are refused.',
+  json_only: 'Send the request body as JSON with the content-type application/json.',
+  not_found: 'Check the business or work id; it must belong to the signed-in account.',
+  sign_in: 'Sign in first, then send the request again.',
+  server_error: 'Something went wrong on our side; try again in a moment.',
+  too_long: 'Shorten the text to the stated limit and send it again.',
+  declined: 'Founder only helps with a legal and honest business; describe a different idea.',
+  idea_short: 'Describe the idea in at least 8 characters so a plan can be made.',
+  limit_reached: 'An account can hold up to 3 businesses; delete one before making another.',
+  name_taken: 'Pick a different business name, because this one is already in use.',
+  name_held: 'This name was used by a recently deleted business and is held for a while; pick another.',
+  name_invalid: 'Use 3 to 31 lowercase letters, digits or single hyphens, not starting or ending with a hyphen.',
+  name_reserved: 'This name is reserved for Flisk; pick a different one.',
+  empty: 'Send a non-empty text value.',
+  cap_invalid: 'Set each cap to a number from 0 to 10000.',
+  confirm_name: 'Send the business name again in the confirm field to delete it.',
+  work_invalid: 'Send a kind, a title and a cost between 0 and 1000.',
+  north_star_missing: 'Set a north star (one number to track) in settings before starting the business.',
+  over_cap: 'This job would go over its monthly cap; raise the cap or wait for next month.',
+  already_decided: 'This job already has a decision, so it cannot be changed again.',
+  approval_mismatch: 'The job changed since you viewed it; reload it and approve again.',
+  business_stopped: 'The business is stopped; start it before approving jobs.',
+  not_failed: 'Only a failed job can be retried.',
+  not_started: 'Start the business before running jobs.',
+  page_not_online: 'Publish the web page before running an A/B test.',
+  variant_empty: 'Give the test version at least one headline, sub line or button text.',
+  no_test: 'There is no running A/B test to end.',
+};
+const FALLBACK_HINT = 'The request was refused; check the error code and try again.';
+// An error body: the 'error' value is unchanged; 'code' repeats it in the stable machine-readable form.
+export const apiError = (status, code, extra = {}) => json(status, { ...extra, error: code, code, hint: extra.hint ?? HINTS[code] ?? FALLBACK_HINT });
+const err = (status, code) => apiError(status, code);
 // A lifecycle result is either the body to send, or { http, error, ... } for a refusal.
-const reply = ({ http, ...rest }) => (rest.error ? json(http, rest) : json(200, rest));
+const reply = ({ http, ...rest }) => (rest.error ? apiError(http, rest.error, rest) : json(200, rest));
 const str = (v, max) => String(v ?? '').trim().slice(0, max);
 
 export async function api(req, env, url, me, now = Date.now()) {
   const p = url.pathname, m = req.method;
   // A change must come from this site's own page: blocks cross-site form posts even if a cookie rides along.
   if (m !== 'GET' && m !== 'HEAD') {
-    if (req.headers.get('origin') !== url.origin) return err(403, 'bad_origin');
+    if (!fromOurPages(req, env)) return err(403, 'bad_origin');
     if (!(req.headers.get('content-type') || '').startsWith('application/json')) return err(415, 'json_only');
   }
   const body = m === 'POST' || m === 'PUT' || m === 'DELETE' ? await req.json().catch(() => ({})) : {};
@@ -27,11 +61,14 @@ export async function api(req, env, url, me, now = Date.now()) {
     return json(200, { user: me, businesses: list });
   }
   if (p === '/api/onboard' && m === 'POST') {
+    // Too long is refused, not cut: a plan made from a clipped idea would silently ignore the rest of it.
+    if (String(body.idea ?? '').trim().length > 500) return err(400, 'too_long');
     const idea = str(body.idea, 500);
     if (idea.length < 8) return err(400, 'idea_short');
     const count = await env.DB.prepare('SELECT COUNT(*) AS c FROM businesses WHERE user_id = ?').bind(me.id).first();
     if (count.c >= 3) return err(400, 'limit_reached');
     const d = await onboard(env, idea);
+    if (d.refused) return apiError(422, 'declined', d.reason ? { hint: d.reason, reason: d.reason } : {});
     let base = body.name ? checkName(body.name) : checkName(d.name);
     if (base.error && body.name) return err(400, base.error);
     if (body.name) {
@@ -82,11 +119,18 @@ export async function api(req, env, url, me, now = Date.now()) {
     return json(201, { id: bid, name: n.name });
   }
 
-  let r = p.match(/^\/api\/businesses\/([\w-]+)(\/[a-z]+)?$/);
+  let r = p.match(/^\/api\/businesses\/([\w-]+)(\/[a-z-]+)?$/);
   if (r) {
     const b = await own(env, me.id, r[1]); if (!b) return err(404, 'not_found');
     const sub = r[2] || '';
     if (!sub && m === 'GET') {
+      // A job left 'running' by an interrupted request (refresh, deploy, crash) is failed after ten minutes,
+      // so its reservation is released and it can be retried instead of sitting in "Working…" forever.
+      const stale = now - 10 * 60 * 1000;
+      await env.DB.batch([
+        env.DB.prepare("INSERT INTO meter (business_id, kind, cost_usd, note, at) SELECT business_id, spend_kind, -cost_usd, 'released: interrupted', ? FROM work_items WHERE business_id = ? AND status = 'running' AND decided < ?").bind(now, b.id, stale),
+        env.DB.prepare("UPDATE work_items SET status = 'failed', result = '', verified = 'It stopped before finishing. Press Try again.', finished = ? WHERE business_id = ? AND status = 'running' AND decided < ?").bind(now, b.id, stale),
+      ]);
       const work = (await env.DB.prepare('SELECT * FROM work_items WHERE business_id = ? ORDER BY created DESC LIMIT 100').bind(b.id).all()).results;
       const log = (await env.DB.prepare('SELECT action, detail, at FROM audit WHERE business_id = ? ORDER BY at DESC LIMIT 100').bind(b.id).all()).results;
       const draft = await env.DB.prepare('SELECT data, offline FROM drafts WHERE business_id = ?').bind(b.id).first();
@@ -94,10 +138,13 @@ export async function api(req, env, url, me, now = Date.now()) {
       const site = await siteStats(env, b.id, now);
       // The short link follows the page: this also sets it up for pages that went online before short links existed.
       site.short = site.published ? await syncShortLink(env, b.name, true) : 'off';
-      return json(200, { business: b, caps: await caps(env, b.id), spent: await spent(env, b.id, now), work, audit: log, revenue: 0, gel: null, site, experiment: await experimentStats(env, b.id),
+      // Real totals across all jobs (the list above is only the 100 newest). Revenue is not tracked yet, so it is null, never a fake 0.
+      const jobs = await env.DB.prepare("SELECT COUNT(*) AS total, COALESCE(SUM(CASE WHEN status = 'done' THEN 1 ELSE 0 END), 0) AS done FROM work_items WHERE business_id = ?").bind(b.id).first();
+      return json(200, { business: b, caps: await caps(env, b.id), spent: await spent(env, b.id, now), work, jobs: { total: jobs.total, done: jobs.done }, audit: log, revenue: null, site, experiment: await experimentStats(env, b.id),
         draft: draft ? { ...JSON.parse(draft.data), offline: Boolean(draft.offline) } : null, messages: msgs });
     }
     if (sub === '/chat' && m === 'POST') {
+      if (String(body.text ?? '').trim().length > 1000) return err(400, 'too_long');
       const text = str(body.text, 1000); if (!text) return err(400, 'empty');
       const tasks = (await env.DB.prepare('SELECT title, status FROM work_items WHERE business_id = ? ORDER BY created DESC LIMIT 15').bind(b.id).all()).results;
       const hist = (await env.DB.prepare('SELECT role, content FROM messages WHERE business_id = ? ORDER BY at DESC LIMIT 10').bind(b.id).all()).results.reverse();
@@ -118,6 +165,7 @@ export async function api(req, env, url, me, now = Date.now()) {
       const out = await (sub === '/stop' ? stop : start)(env, me, b, now);
       return reply(out);
     }
+    if (sub === '/run-next' && m === 'POST') return reply(await runNext(env, me, b, now));
     if (sub === '/caps' && m === 'PUT') {
       const stmts = [];
       for (const k of SPEND) if (body[k] !== undefined) {
@@ -145,9 +193,14 @@ export async function api(req, env, url, me, now = Date.now()) {
       return json(201, w);
     }
     if (sub === '/unpublish' && m === 'POST') {
-      await env.DB.prepare('DELETE FROM sites WHERE business_id = ?').bind(b.id).run();
+      const wasRunning = await env.DB.prepare('SELECT 1 FROM experiments WHERE business_id = ? AND running = 1').bind(b.id).first();
+      await env.DB.batch([
+        env.DB.prepare('DELETE FROM sites WHERE business_id = ?').bind(b.id),
+        env.DB.prepare('UPDATE experiments SET running = 0, ended = ? WHERE business_id = ? AND running = 1').bind(now, b.id),
+      ]);
       await syncShortLink(env, b.name, false);
       await audit(env, b.id, me.id, 'unpublished', 'Web page taken offline.', now);
+      if (wasRunning) await audit(env, b.id, me.id, 'experiment', 'A/B test ended (page went offline).', now);
       return json(200, { ok: true });
     }
     if (sub === '/experiment' && m === 'POST') {
@@ -169,7 +222,11 @@ export async function api(req, env, url, me, now = Date.now()) {
       const all = async (sql) => (await env.DB.prepare(sql).bind(b.id).all()).results;
       const data = { format: 'founder-export.v1', exported: new Date(now).toISOString(), business: b, caps: await all('SELECT kind, monthly_usd FROM caps WHERE business_id = ?'),
         work: await all('SELECT * FROM work_items WHERE business_id = ?'), meter: await all('SELECT * FROM meter WHERE business_id = ?'), audit: await all('SELECT * FROM audit WHERE business_id = ?'),
-        signups: await all('SELECT email, at FROM signups WHERE business_id = ?'), visits: await all('SELECT day, n FROM visits WHERE business_id = ?') };
+        signups: await all('SELECT email, at FROM signups WHERE business_id = ?'), visits: await all('SELECT day, n FROM visits WHERE business_id = ?'),
+        // Everything delete removes is exported too, so "Download my data" really is everything.
+        messages: await all('SELECT role, content, at FROM messages WHERE business_id = ?'), draft: await all('SELECT data, offline, updated FROM drafts WHERE business_id = ?'),
+        site: await all('SELECT data, published FROM sites WHERE business_id = ?'), experiments: await all('SELECT b_data, running, started, ended, winner FROM experiments WHERE business_id = ?'),
+        experiment_counts: await all('SELECT variant, visits, signups FROM exp_counts WHERE business_id = ?') };
       return json(200, data, { 'content-disposition': `attachment; filename="${b.name}-export.json"` });
     }
     if (!sub && m === 'DELETE') {

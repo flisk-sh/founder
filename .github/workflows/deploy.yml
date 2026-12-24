@@ -1,0 +1,60 @@
+name: Deploy
+
+# Deploys the Worker after a merge to main, through the shared deploy-worker workflow (flisk-sh/.github): tests, then
+# safe-deploy, which tags the version with the commit, checks the live site and rolls back by itself when the deploy broke it
+# (docs/adr/0001-release-and-rollback.md).
+# Runs in the `production` environment: CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID
+# are secrets of that environment (limited to main, with required reviewers), not repo or org secrets.
+# INFERENCE_KEY is copied from the org secret FLISK_INFERENCE_KEY on each deploy (never printed). SESSION_SECRET is a Worker
+# secret set once by hand with `wrangler secret put SESSION_SECRET`.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      drill:
+        description: Rehearse a rollback (deploy, then roll back)
+        type: boolean
+        default: false
+  # flisk-sh/secrets starts this after it stores a new token (ADR-0028)
+  repository_dispatch:
+    types: [deploy-token-rotated]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    uses: flisk-sh/.github/.github/workflows/deploy-worker.yml@main
+    with:
+      url: https://founder.flisk.si
+      environment: production
+      bun_version: 1.4.4
+      # Tests import web/src, so web needs its own install first.
+      test: |
+        bun install --frozen-lockfile --ignore-scripts --cwd web
+        bun test
+      # test/deploy-checks.test.js runs these against the Worker, so a change of routes cannot cause a false rollback.
+      checks: |
+        / 200 href="/auth/start"
+        /openapi.json 200
+        /api/me 401
+        /s/no-such-page-check 404
+        /auth/start 302 https://login.flisk.si/
+      # schema.sql is applied by hand (bun run db:apply), as before.
+      database: false
+      drill: ${{ inputs.drill || false }}
+      # Needs the new Worker to exist. Skipped when the org secret is missing.
+      after_deploy: |
+        if [ -n "$FLISK_INFERENCE_KEY" ]; then
+          printf '%s' "$FLISK_INFERENCE_KEY" | bunx wrangler@4 secret put INFERENCE_KEY
+        fi
+      after_deploy_secret_name: FLISK_INFERENCE_KEY
+    secrets:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      AFTER_DEPLOY_SECRET: ${{ secrets.FLISK_INFERENCE_KEY }}

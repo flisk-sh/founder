@@ -7,7 +7,7 @@ function env() { return { DB: d1(), SESSION_SECRET: 'test-secret', DEV_LOGIN: '1
 
 async function signIn(e, login) {
   const r = await worker.fetch(new Request(`${O}/auth/dev?login=${login}`), e);
-  return r.headers.getSetCookie().find((c) => c.startsWith('fdr_s=')).split(';')[0];
+  return r.headers.getSetCookie().find((c) => c.startsWith('flisk_founder=')).split(';')[0];
 }
 
 const req = (e, c, path, method = 'GET', body, origin = O) => worker.fetch(
