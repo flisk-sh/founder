@@ -1,6 +1,6 @@
 # Privacy
 
-<!-- gel:privacy facts=307d8442 -->
+<!-- gel:privacy facts=98a9a4f1 -->
 
 This page says what this app stores and who it talks to. GEL wrote it from what the code does, so it only lists what the code shows. Where GEL could not read a fact, the page says so.
 
@@ -25,9 +25,10 @@ The database holds these tables and fields:
 
 ## Cookies
 
-The app sets this cookie:
+The app sets these cookies:
 
-- `__Host-flisk_founder`: GEL could not read how long it is kept
+- `__Host-flisk_founder`: kept for 14 days
+- `__Host-flisk_founder_state`: kept for 600 seconds
 
 ## Other services
 
@@ -52,4 +53,6 @@ Sign-in goes through login.flisk.si (GitHub).
 
 Questions or a request to remove your data: open an issue at https://github.com/flisk-sh/founder/issues.
 
-Last generated: 2026-12-23
+Last generated: 2026-12-25
+
+<!-- gel:wrote 0431cd8e 399c5dee 54135730 effc03e1 9b91e0a8 2a9f5e0f c6ba65ff 739ec7aa 005ee41a d78861cc 8bd715a8 196abc36 8da15089 15b52506 5250346a ab2dc7d0 1ba567f4 b7b3d53a 3ec476a8 9850c2ca 01a5a74f cf5a46ca 6678c2c7 752380ae bab86649 b3b64530 d8c3c23a 780c9a20 84cb2cdf 21a7eeaf 834b1946 67aee391 79737c4f 25828960 a6263196 -->
