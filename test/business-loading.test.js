@@ -131,3 +131,10 @@ describe('a yes starts the queue', () => {
   });
   test('no work yet is no yes', () => expect(hasNewYes(new Set(), undefined)).toBe(false));
 });
+
+test('a declined idea shows the reason the model gave, then what Founder can help with', async () => {
+  globalThis.fetch = async () => Response.json({error: 'declined', reason: 'Selling fake reviews is not allowed.'}, {status: 422});
+  await expect(call('/api/onboard', 'POST', {})).rejects.toThrow('Selling fake reviews is not allowed. ' + ERR.declined);
+  globalThis.fetch = async () => Response.json({error: 'declined'}, {status: 422});
+  await expect(call('/api/onboard', 'POST', {})).rejects.toThrow(ERR.declined);
+});
