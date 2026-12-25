@@ -36,6 +36,11 @@ export function createBusinessResource(fetchBusiness) {
   };
 }
 
+// Is there a job the owner said yes to that was not in `before` (a Set of ids)? A job that stays approved is not new, so one that
+// cannot run now (over a limit, no network) does not start the queue again and again.
+export const approvedIds = (work) => new Set((work || []).filter((w) => w.status === 'approved').map((w) => w.id));
+export const hasNewYes = (before, work) => [...approvedIds(work)].some((id) => !before.has(id));
+
 export function useBusiness(id, {say, onChange}) {
   const [busy, setBusy] = useState(false);
   const resource = useMemo(() => createBusinessResource(() => call('/api/businesses/' + id)), [id]);
@@ -93,13 +98,14 @@ export function useBusiness(id, {say, onChange}) {
     }
   }, [base, resource, onChange]);
 
-  // A page reloaded while jobs were queued picks the queue back up, once per mount.
-  const resumed = useRef(false);
+  // Every yes starts the queue, whichever button it came from, and so does a page reloaded while jobs were queued.
+  // While the queue runs nothing is noted: the reload at its end comes back here and catches a yes given in its last moment.
+  const seenYes = useRef(new Set());
   useEffect(() => {
-    if (resumed.current || !d?.business || d.business.status !== 'active') return;
-    if (!(d.work || []).some((w) => w.status === 'approved')) return;
-    resumed.current = true;
-    pump();
+    if (pumping.current || !d?.business || d.business.status !== 'active') return;
+    const isNew = hasNewYes(seenYes.current, d.work);
+    seenYes.current = approvedIds(d.work);
+    if (isNew) pump();
   }, [d, pump]);
 
   return {

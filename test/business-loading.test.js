@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from 'bun:test';
 import { ERR, call } from '../web/src/client.js';
-import { createBusinessResource } from '../web/src/useBusiness.js';
+import { approvedIds, createBusinessResource, hasNewYes } from '../web/src/useBusiness.js';
 
 const originalFetch = globalThis.fetch;
 afterEach(() => { globalThis.fetch = originalFetch; });
@@ -113,4 +113,28 @@ describe('business loading', () => {
     await pending;
     expect(resource.getSnapshot()).toEqual({status: 'loading', data: null, error: ''});
   });
+});
+
+describe('a yes starts the queue', () => {
+  const job = (id, status) => ({id, status});
+  test('from any button: a newly approved job is seen in the reloaded work', () => {
+    const before = approvedIds([job('a', 'proposed')]);
+    expect(hasNewYes(before, [job('a', 'approved')])).toBe(true);
+  });
+  test('a job that stays approved does not start it again and again', () => {
+    const work = [job('a', 'approved')];
+    expect(hasNewYes(approvedIds(work), work)).toBe(false);
+  });
+  test('a second yes, and a yes to a retried job, both count', () => {
+    expect(hasNewYes(approvedIds([job('a', 'approved')]), [job('a', 'approved'), job('b', 'approved')])).toBe(true);
+    expect(hasNewYes(approvedIds([job('a', 'proposed')]), [job('a', 'approved')])).toBe(true);
+  });
+  test('no work yet is no yes', () => expect(hasNewYes(new Set(), undefined)).toBe(false));
+});
+
+test('a declined idea shows the reason the model gave, then what Founder can help with', async () => {
+  globalThis.fetch = async () => Response.json({error: 'declined', reason: 'Selling fake reviews is not allowed.'}, {status: 422});
+  await expect(call('/api/onboard', 'POST', {})).rejects.toThrow('Selling fake reviews is not allowed. ' + ERR.declined);
+  globalThis.fetch = async () => Response.json({error: 'declined'}, {status: 422});
+  await expect(call('/api/onboard', 'POST', {})).rejects.toThrow(ERR.declined);
 });
