@@ -45,6 +45,8 @@ export default {
   async scheduled(_event, env) { console.log('nightly', JSON.stringify(await nightly(env))); },
 };
 
+const SITEMAP = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url><loc>https://founder.flisk.si/</loc></url>\n</urlset>\n';
+
 async function route(req, env, url, p) {
   const site = siteTarget(url); if (site) return siteRoute(req, env, url, site);
   // app.flisk.si itself only exists for the *.app.flisk.si certificate: send people to the cabinet.
@@ -53,7 +55,9 @@ async function route(req, env, url, p) {
   const a = await authRoute(req, env, url); if (a) return a;
   if (p === '/favicon.ico' || p === '/icon.svg') return new Response(ICON_SVG, { headers: FAVICON_HEADERS });
   if (p === '/apple-touch-icon.png') return new Response(TOUCH_PNG, { headers: { 'content-type': 'image/png', 'cache-control': 'public, max-age=86400' } });
-  if (p === '/robots.txt') return new Response('User-agent: *\nAllow: /$\nDisallow: /app\nDisallow: /api/\nDisallow: /auth/\n', { headers: { 'content-type': 'text/plain' } });
+  if (p === '/robots.txt') return new Response('User-agent: *\nAllow: /$\nDisallow: /app\nDisallow: /api/\nDisallow: /auth/\n\nSitemap: https://founder.flisk.si/sitemap.xml\n', { headers: { 'content-type': 'text/plain' } });
+  // The one page a search engine may list; the cabinet needs a sign-in.
+  if (p === '/sitemap.xml') return new Response(SITEMAP, { headers: { 'content-type': 'application/xml; charset=utf-8', 'cache-control': 'public, max-age=3600' } });
   // The machine-readable API description (only routes that exist; see test/openapi.test.js).
   if (p === '/openapi.json' && req.method === 'GET') return json(200, OPENAPI);
   const me = await session(req, env);
