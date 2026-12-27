@@ -1,4 +1,4 @@
-import {call, draftNote, money, moneyIn, nJobs, SPEND_LABEL} from './client.js';
+import {asShown, call, draftNote, money, moneyIn, nJobs, showing, SPEND_LABEL} from './client.js';
 import {useBusiness} from './useBusiness.js';
 import EdgePanel from './EdgePanel.jsx';
 import {useCallback, useEffect, useRef, useState} from 'react';
@@ -675,7 +675,10 @@ function Safety() {
 
 export default function App() {
   const [me, setMe] = useState(undefined), [p, setP] = useState(path());
-  const loadMe = useCallback(() => fetch('/api/me').then((r) => (r.ok ? r.json() : null)).then(setMe).catch(() => setMe(null)), []);
+  const loadMe = useCallback(() => fetch('/api/me', {headers: asShown()}).then((r) => {
+    if (r.status === 409) return location.assign('/app'); // another account now: start over as that one
+    return (r.ok ? r.json() : Promise.resolve(null)).then((d) => { showing(d?.user.id); setMe(d); });
+  }).catch(() => setMe(null)), []);
   useEffect(() => { loadMe(); const f = () => setP(path()); addEventListener('popstate', f); return () => removeEventListener('popstate', f); }, [loadMe]);
   const go = (to) => { history.pushState(null, '', to); setP(to); };
   if (me === undefined) return <div className="page"><Text color="secondary">Loading…</Text></div>;
@@ -702,7 +705,7 @@ export default function App() {
         {me.businesses.length < 3 && <Button label="Add a business" size="sm" variant={p === '/app/new' ? 'primary' : 'ghost'} icon={ic(PlusIcon)} onClick={() => go('/app/new')} />}
         <span style={{flex: 1}} />
         <button className="topbar-link" onClick={() => go('/app/safety')}><Icon icon={LockClosedIcon} size="sm" /><span>How we keep you safe</span></button>
-        <span className="topbar-user"><Avatar name={me.user.login} size="sm" /><span data-flisk-login="">{me.user.login}</span><a href="/auth/out">Sign out</a></span>
+        <span className="topbar-user"><Avatar name={me.user.login} size="sm" /><span data-flisk-login="">{me.user.login}</span><a href="/auth/start?switch=1">Switch account</a><a href={'/auth/out?as=' + me.user.id}>Sign out</a></span>
       </header>
       <main className="app-main">{view}</main>
     </div>

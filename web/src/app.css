@@ -332,6 +332,8 @@ select,.astryx-text-input input,.task-title{min-height:32px}
   select,.astryx-text-input input{min-height:40px}
   .task-title{min-height:40px}
   .topbar-link::after,.topbar-user a::after,.link::after,.docs li button::after,.try button::after{content:"";position:absolute;inset:-12px -13px}
+  /* Switch account and Sign out stand side by side: their targets must not overlap. */
+  .topbar-user a+a{margin-left:12px}.topbar-user a::after{inset:-12px -10px}
 }
 @media (max-width:1500px){.board{grid-template-columns:minmax(0,1fr) minmax(0,1.2fr) 360px}.board .col:nth-child(3){display:none}}
 @media (max-width:1100px){

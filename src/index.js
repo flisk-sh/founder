@@ -52,6 +52,10 @@ async function route(req, env, url, p) {
   // app.flisk.si itself only exists for the *.app.flisk.si certificate: send people to the cabinet.
   if (url.hostname === 'app.flisk.si') return Response.redirect('https://founder.flisk.si/', 301);
   const asset = appAsset(p) || homeAsset(p); if (asset) return asset;
+  // A tab that was opened as one account changes nothing of another that was switched to later (flisk-sh/connectors ADR 0133, rule 3).
+  const shown = req.headers.get('x-flisk-account') || (p === '/auth/out' && url.searchParams.get('as'));
+  const now = shown && await session(req, env);
+  if (now && now.id !== shown) return p === '/auth/out' ? new Response(null, { status: 302, headers: { location: '/app' } }) : apiError(409, 'account_switched');
   const a = await authRoute(req, env, url); if (a) return a;
   if (p === '/favicon.ico' || p === '/icon.svg') return new Response(ICON_SVG, { headers: FAVICON_HEADERS });
   if (p === '/apple-touch-icon.png') return new Response(TOUCH_PNG, { headers: { 'content-type': 'image/png', 'cache-control': 'public, max-age=86400' } });

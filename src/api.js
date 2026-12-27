@@ -14,6 +14,7 @@ export const HINTS = {
   bad_origin: 'Send changes from the Founder page itself; requests from other sites are refused.',
   json_only: 'Send the request body as JSON with the content-type application/json.',
   not_found: 'Check the business or work id; it must belong to the signed-in account.',
+  account_switched: 'This browser switched to another account; reload the page and send the request again.',
   sign_in: 'Sign in first, then send the request again.',
   server_error: 'Something went wrong on our side; try again in a moment.',
   too_long: 'Shorten the text to the stated limit and send it again.',
