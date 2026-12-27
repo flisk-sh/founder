@@ -22,7 +22,10 @@ export const ERR = {
 let shown = '';
 export const showing = (id) => { shown = id || ''; };
 export const asShown = () => (shown ? {'x-flisk-account': shown} : {});
+// Our own API only: an id from the address bar is part of some of these paths.
+const API_PATH = /^\/api\/[\w/-]+$/;
 export async function call(path, method = 'GET', body) {
+  if (!API_PATH.test(path)) throw new Error(ERR.not_found);
   let r;
   try {
     r = await fetch(path, {method, headers: {...asShown(), ...(body ? {'content-type': 'application/json'} : {})}, body: body ? JSON.stringify(body) : undefined});
