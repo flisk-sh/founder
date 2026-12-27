@@ -11,16 +11,21 @@ export const ERR = {
   confirm_name: 'Type the name exactly as shown.', cap_invalid: 'A limit can be from $0 to $10,000.', work_invalid: 'Write what the job is, and a cost from $0 to $1,000.', idea_short: 'Please write a few more words.', declined: 'Founder can only help with a legal and honest business. Please describe another idea.',
   not_found: 'This business could not be found.', server_error: 'Something went wrong on our end. Please try again.',
   json_only: 'This request could not be processed. Please refresh the page and try again.', bad_origin: 'This request could not be verified. Please refresh the page and try again.',
+  account_switched: 'You switched to another account in another tab, so nothing was changed. Please refresh this page.',
   sign_in: 'Please sign in again to continue.', empty: 'Please enter a message before sending it.',
   too_long: 'That is too long. Please shorten it and try again. Nothing was sent.',
   no_test: 'There is no active test to update yet.', page_not_online: 'Your web page is not online yet.',
   variant_empty: 'Add at least one change before saving the test.',
   network_error: "We couldn't connect to Founder. Check your internet connection and try again.",
 };
+// The account this page shows. Every call names it, so a tab from before a switch to another account changes nothing (src/index.js).
+let shown = '';
+export const showing = (id) => { shown = id || ''; };
+export const asShown = () => (shown ? {'x-flisk-account': shown} : {});
 export async function call(path, method = 'GET', body) {
   let r;
   try {
-    r = await fetch(path, {method, headers: body ? {'content-type': 'application/json'} : {}, body: body ? JSON.stringify(body) : undefined});
+    r = await fetch(path, {method, headers: {...asShown(), ...(body ? {'content-type': 'application/json'} : {})}, body: body ? JSON.stringify(body) : undefined});
   } catch {
     throw new Error(ERR.network_error);
   }
