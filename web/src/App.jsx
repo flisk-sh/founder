@@ -681,6 +681,8 @@ export default function App() {
   }).catch(() => setMe(null)), []);
   useEffect(() => { loadMe(); const f = () => setP(path()); addEventListener('popstate', f); return () => removeEventListener('popstate', f); }, [loadMe]);
   const go = (to) => { history.pushState(null, '', to); setP(to); };
+  // The Flisk side menu (flisk.si/assets/side.js) is for the signed-in cabinet only.
+  useEffect(() => { window.fliskMenu = me ? {} : null; dispatchEvent(new Event('flisk:menu')); }, [me]);
   if (me === undefined) return <div className="page"><Text color="secondary">Loading…</Text></div>;
   if (!me) return <Landing />;
   const bid = (p.match(/^\/app\/b\/([\w-]+)$/) || [])[1];
