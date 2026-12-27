@@ -3,6 +3,6 @@ import { readFileSync } from 'node:fs';
 
 test('the Flisk side menu is asked for once signed in, and nowhere else', () => {
   const source = readFileSync(new URL('../web/src/App.jsx', import.meta.url), 'utf8');
-  expect(source.split("window.fliskMenu = me ? {} : null").length).toBe(2);
+  expect(source.split("window.fliskMenu = me ? { folded: true } : null").length).toBe(2);
   expect(source.split(/window\.fliskMenu ?=(?!=)/).length).toBe(2);
 });
