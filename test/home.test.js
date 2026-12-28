@@ -128,3 +128,12 @@ describe('signed-out home page', () => {
     expect(html).not.toMatch(/url\(["']?https?:/);
   });
 });
+
+test('the title names Flisk and the share image is 1200x630', async () => {
+  const { homeHtml } = await import('../src/home.js');
+  const html = homeHtml();
+  expect(html).toMatch(/<title>[^<]*Flisk/);
+  expect(html).toContain('<meta property="og:image" content="https://founder.flisk.si/og.png">');
+  const png = Buffer.from(await Bun.file(new URL('../public/og.png', import.meta.url)).arrayBuffer());
+  expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1200, 630]);
+});
