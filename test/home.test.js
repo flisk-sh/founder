@@ -66,6 +66,8 @@ describe('signed-out home page', () => {
   test('the sample asks first, then shows the plan, and shows the plan when JavaScript is off', () => {
     const html = homeHtml();
     expect(html).toContain('data-make>Make my plan</button>');
+    // Analytics must see a press, or a visitor who tried the sample looks like one who left at once.
+    expect(html).toContain('data-flisk-event="sample_plan" data-make');
     expect(html).toContain('data-step="ask"');
     expect(html).toContain('<noscript><style>.win[data-step] [data-plan]{display:block!important}');
   });
