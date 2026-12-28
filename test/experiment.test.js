@@ -63,6 +63,17 @@ describe('A/B test', () => {
 });
 
 describe('nightly idea', () => {
+  test('skips a started business whose north star was cleared, then resumes after it is set', async () => {
+    const { e, req, id } = await setup();
+    expect((await req(`/api/businesses/${id}/start`, 'POST', {})).status).toBe(200);
+    expect((await req(`/api/businesses/${id}/settings`, 'PUT', { one_liner: 'x', north_star: '  ' })).status).toBe(200);
+    expect((await (await req(`/api/businesses/${id}`)).json()).business.north_star).toBe('');
+    expect(await nightly(e, 5000)).toEqual({ checked: 0, made: 0 });
+    expect((await (await req(`/api/businesses/${id}`)).json()).work).toEqual([]);
+    expect((await req(`/api/businesses/${id}/settings`, 'PUT', { one_liner: 'x', north_star: 'Weekly customers' })).status).toBe(200);
+    expect(await nightly(e, 6000)).toEqual({ checked: 1, made: 1 });
+    expect((await (await req(`/api/businesses/${id}`)).json()).work[0].status).toBe('proposed');
+  });
   test('one proposal for a started business with nothing waiting, never approved or run', async () => {
     const { e, req, id } = await setup();
     expect(await nightly(e)).toEqual({ checked: 0, made: 0 }); // paused: nothing
