@@ -471,7 +471,7 @@ export function sideMenu(me, shownId, p, board) {
   const [, state] = STATUS[s?.status || b?.status] || STATUS.paused, status = s?.status === 'active' && !s.isWorking ? 'Ready' : state;
   return {
     key: false, // Ctrl K opens Founder's own search
-    folded: typeof innerWidth === 'number' && innerWidth < 1500, // the board is four columns wide and needs the room
+    folded: typeof innerWidth === 'number' && innerWidth < 1700, // the four columns of the board need about 1,450 pixels beside the menu
     ...(b ? {scope: {label: 'Your business', name: b.name, about: b.one_liner || '', items: me.businesses.map((x) => ({name: x.name, href: '/app/b/' + x.id, about: (STATUS[x.status] || STATUS.paused)[1], tone: {active: 'good', stopped: 'bad'}[x.status]})),
       ...(me.businesses.length < 3 ? {create: {label: 'Add a business', href: '/app/new'}} : {})}} : {}),
     rows: b ? [

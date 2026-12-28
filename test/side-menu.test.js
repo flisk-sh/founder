@@ -16,4 +16,7 @@ test('the menu says what waits for the person, and only what the board knows', (
   expect(menu.rows.map((r) => r.signal)).toEqual(['Ready', '1 needs a yes', '4 this week']);
   expect(menu.alert.title).toBe('1 job did not work');
   expect(sideMenu(me, 'x', '/app', null).rows.map((r) => r.signal)).toEqual(['Working', undefined, undefined]);
+  // Four columns get tight beside an open menu, so it starts as a strip until the window is wide enough.
+  const foldedAt = (width) => { globalThis.innerWidth = width; try { return sideMenu(me, 'x', '/app', board).folded; } finally { delete globalThis.innerWidth; } };
+  expect([foldedAt(1500), foldedAt(1699), foldedAt(1700)]).toEqual([true, true, false]);
 });
