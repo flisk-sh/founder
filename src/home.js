@@ -195,7 +195,7 @@ ${signinFailed ? '<p class="alert" role="alert"><b>Sign-in did not finish.</b> G
 <p class="note">Free to try. For now you sign in with GitHub.</p>
 <div class="stage"><div class="win" data-demo data-step="ask" role="group" aria-label="A sample: a pizzeria asks for a plan and gets its first jobs. Nothing here is sent or paid.">
 <div class="bar-top"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><b>Mario's Pizza<span class="tag">Sample</span></b><span></span></div>
-<div class="ask" data-ask><div class="field">${esc(SAMPLE_IDEA)}</div><button type="button" class="btn primary" data-make>Make my plan</button></div>
+<div class="ask" data-ask><div class="field">${esc(SAMPLE_IDEA)}</div><button type="button" class="btn primary" data-flisk-event="sample_plan" data-make>Make my plan</button></div>
 <div data-plan>
 <div class="plan-text"><small>Your plan</small><p>${esc(PLAN.vision)}</p></div>
 <div class="stats"><div><small>Your goal</small><b>${esc(PLAN.north_star)}</b></div><div><small>Web page</small><b>Draft, not online</b></div><div><small>Spent this month</small><b>$0 of ${usd(CAP_TOTAL)}</b></div></div>
