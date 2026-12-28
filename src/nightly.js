@@ -1,11 +1,11 @@
 // The nightly step (a Worker cron trigger). For every business that is started and has nothing waiting for an answer, it writes ONE new
-// proposed job. It never approves, runs or spends anything: the owner still says yes to every job and every dollar.
+// proposed job, provided a north star is still set. It never approves, runs or spends anything: the owner still says yes to every job and every dollar.
 import { nextJob } from './brain.js';
 import { workHash } from './policy.js';
 import { audit } from './store.js';
 
 export async function nightly(env, now = Date.now()) {
-  const { results } = await env.DB.prepare("SELECT b.* FROM businesses b WHERE b.status = 'active' AND NOT EXISTS (SELECT 1 FROM work_items w WHERE w.business_id = b.id AND w.status = 'proposed') LIMIT 200").all();
+  const { results } = await env.DB.prepare("SELECT b.* FROM businesses b WHERE b.status = 'active' AND trim(b.north_star) <> '' AND NOT EXISTS (SELECT 1 FROM work_items w WHERE w.business_id = b.id AND w.status = 'proposed') LIMIT 200").all();
   let made = 0;
   for (const b of results || []) {
     const titles = (await env.DB.prepare('SELECT title FROM work_items WHERE business_id = ? ORDER BY created DESC LIMIT 40').bind(b.id).all()).results.map((r) => r.title);
