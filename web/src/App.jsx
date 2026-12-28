@@ -199,7 +199,7 @@ function Queue({d, act, run, ask, adding, setAdding}) {
   const [showClosed, setShowClosed] = useState(false);
   const approveAll = () => run(async () => { for (const w of waiting) await call('/api/work/' + w.id + '/approve', 'POST', {hash: w.hash}); }, `You said yes to ${nJobs(waiting.length)}`);
   return (
-    <div className="queue">
+    <div className="queue" id="jobs">
       <div className="queue-head">
         <Text type="emphasized">{waiting.length ? `${nJobs(waiting.length)} ${waiting.length === 1 ? 'needs' : 'need'} your answer` : 'Nothing needs your answer'}</Text>
         {waiting.length > 1 && <Button label={`Yes to all (spend up to ${money(sum)})`} size="sm" variant="ghost" icon={ic(CheckIcon)} onClick={approveAll} />}
@@ -461,7 +461,31 @@ function Chat({d, reload, text, setText, inputRef}) {
   );
 }
 
-function Business({id, onChange, onDeleted, businesses, go}) {
+// What the Flisk side menu (flisk.si/assets/side.js) says of the business that is open. Only what the board itself knows.
+function sideState(d) {
+  const n = (st) => d.work.filter((w) => w.status === st).length;
+  return {id: d.business.id, status: d.business.status, isWorking: n('approved') + n('running') > 0, waiting: n('proposed'), failed: n('failed'), published: !!d.site?.published, visits: d.site?.visits_week};
+}
+export function sideMenu(me, shownId, p, board) {
+  const b = me.businesses.find((x) => x.id === shownId), at = '/app/b/' + shownId, s = board?.id === shownId ? board : null;
+  const [, state] = STATUS[s?.status || b?.status] || STATUS.paused, status = s?.status === 'active' && !s.isWorking ? 'Ready' : state;
+  return {
+    key: false, // Ctrl K opens Founder's own search
+    folded: typeof innerWidth === 'number' && innerWidth < 1500, // the board is four columns wide and needs the room
+    ...(b ? {scope: {label: 'Your business', name: b.name, about: b.one_liner || '', items: me.businesses.map((x) => ({name: x.name, href: '/app/b/' + x.id, about: (STATUS[x.status] || STATUS.paused)[1], tone: {active: 'good', stopped: 'bad'}[x.status]})),
+      ...(me.businesses.length < 3 ? {create: {label: 'Add a business', href: '/app/new'}} : {})}} : {}),
+    rows: b ? [
+      {label: 'Overview', picture: 'founder', href: at, current: p !== '/app/safety', signal: status, tone: {Working: 'good', Stopped: 'bad'}[status]},
+      {label: 'Jobs', picture: 'checks', href: at + '#jobs', ...(s?.waiting ? {signal: s.waiting + (s.waiting === 1 ? ' needs a yes' : ' need a yes'), tone: 'warn'} : {})},
+      {label: 'Web page', picture: 'websites', href: at + '#page', ...(s ? s.published ? {signal: s.visits ? s.visits + ' this week' : 'Online', tone: 'good'} : {signal: 'Not online'} : {})},
+    ] : [{label: 'Add a business', picture: 'founder', href: '/app/new', current: p !== '/app/safety'}],
+    foot: [{label: 'How we keep you safe', picture: 'login', href: '/app/safety'}],
+    ...(s?.failed ? {alert: {title: nJobs(s.failed) + ' did not work', action: 'See why', href: at + '#jobs'}} : {}),
+    account: {name: me.user.login, switchTo: '/auth/start?switch=1', signOut: '/auth/out?as=' + me.user.id},
+  };
+}
+
+function Business({id, onChange, onDeleted, businesses, go, onBoard}) {
   const [drawer, setDrawer] = useState(''), [palette, setPalette] = useState(false);
   const [text, setText] = useState(''), [adding, setAdding] = useState(false), [doc, setDoc] = useState(null), inputRef = useRef(null), toast = useToast();
   const say = (body) => toast({body, autoHideDuration: 4000});
@@ -474,6 +498,7 @@ function Business({id, onChange, onDeleted, businesses, go}) {
     {keys: 'mod+k', allowInInputs: true, onPress: () => setPalette((x) => !x)},
     {keys: '/', onPress: () => inputRef.current?.focus?.()},
   ]);
+  useEffect(() => { onBoard(d ? sideState(d) : null); }, [d, onBoard]);
   if (!d && loadStatus === 'error') return (
     <div className="page narrow" role="alert">
       <VStack gap={3}>
@@ -617,7 +642,7 @@ function Business({id, onChange, onDeleted, businesses, go}) {
           <ul className="docs ideas-list">{SUGGEST.map(([t, , ex, I]) => <li key={t}><button disabled={busy} onClick={() => askNow(t)}><Icon icon={I} size="sm" /><span><b>{t}</b><em>{ex}</em></span></button></li>)}</ul>
         </section>
         <section className="col">
-          <div className="sec-h"><h3>Your web page</h3>{d.site?.published
+          <div className="sec-h" id="page"><h3>Your web page</h3>{d.site?.published
             ? <><a className="link" href={siteUrl(b.name)} target="_blank" rel="noopener">Visit</a><button className="link" style={{marginLeft: 10}} onClick={() => confirm('Take your web page offline now? Visitors will no longer see it.') && call('/api/businesses/' + b.id + '/unpublish', 'POST', {}).then(load).then(() => say('Your web page is offline'))}>Take offline</button></>
             : <button className="link" onClick={() => setDrawer('site')}>Open big</button>}</div>
           {d.site?.published && <Text type="supporting" color="secondary">{d.site.visits_week} visits this week · {d.site.visits_total} in total</Text>}
@@ -681,15 +706,15 @@ export default function App() {
   }).catch(() => setMe(null)), []);
   useEffect(() => { loadMe(); const f = () => setP(path()); addEventListener('popstate', f); return () => removeEventListener('popstate', f); }, [loadMe]);
   const go = (to) => { history.pushState(null, '', to); setP(to); };
+  const [board, setBoard] = useState(null);
+  const bid = (p.match(/^\/app\/b\/([\w-]+)$/) || [])[1];
+  const shownId = me ? bid || (p !== '/app/new' && p !== '/app/safety' ? me.businesses[0]?.id : '') : '';
   // The Flisk side menu (flisk.si/assets/side.js) is for the signed-in cabinet only.
-  useEffect(() => { window.fliskMenu = me ? { folded: true } : null; dispatchEvent(new Event('flisk:menu')); }, [me]);
+  useEffect(() => { window.fliskMenu = me ? sideMenu(me, shownId || me.businesses[0]?.id, p, board) : null; dispatchEvent(new Event('flisk:menu')); }, [me, shownId, p, board]);
   if (me === undefined) return <div className="page"><Text color="secondary">Loading…</Text></div>;
   if (!me) return <Landing />;
-  const bid = (p.match(/^\/app\/b\/([\w-]+)$/) || [])[1];
-  const firstId = me.businesses[0]?.id;
-  const shownId = bid || (p !== '/app/new' && p !== '/app/safety' ? firstId : '');
   const view = p === '/app/safety' ? <Safety />
-    : shownId ? <Business key={shownId} id={shownId} businesses={me.businesses} go={go} onChange={loadMe} onDeleted={async () => { await loadMe(); go('/app'); }} />
+    : shownId ? <Business key={shownId} id={shownId} businesses={me.businesses} go={go} onBoard={setBoard} onChange={loadMe} onDeleted={async () => { await loadMe(); go('/app'); }} />
     : <Onboard onCreated={async (id) => { await loadMe(); go('/app/b/' + id); }} />;
   // One thin bar instead of a side nav: with up to 3 businesses a sidebar is mostly empty space.
   const current = me.businesses.find((b) => b.id === shownId);
