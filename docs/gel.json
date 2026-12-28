@@ -1,5 +1,6 @@
 {
   "mode": "block",
+  "finished": { "what": "Opened the app", "page": ["/app", "/app/*"] },
   "guards": {
     "adr-required": "report",
     "agent-readiness": "block",
