@@ -1,5 +1,5 @@
 // founder.flisk.si: the private cabinet. Sign-in through login.flisk.si, data in D1, the page built from web/ with Astryx.
-import { authRoute, session } from './auth.js';
+import { authRoute, isSignOut, session } from './auth.js';
 import { api, apiError, json } from './api.js';
 import { OPENAPI } from './openapi.js';
 import { landingHtml, PREVIEW_HEADERS } from './preview.js';
@@ -53,9 +53,9 @@ async function route(req, env, url, p) {
   if (url.hostname === 'app.flisk.si') return Response.redirect('https://founder.flisk.si/', 301);
   const asset = appAsset(p) || homeAsset(p); if (asset) return asset;
   // A tab that was opened as one account changes nothing of another that was switched to later (flisk-sh/connectors ADR 0133, rule 3).
-  const shown = req.headers.get('x-flisk-account') || (p === '/auth/out' && url.searchParams.get('as'));
+  const shown = req.headers.get('x-flisk-account') || (isSignOut(p) && url.searchParams.get('as'));
   const now = shown && await session(req, env);
-  if (now && now.id !== shown) return p === '/auth/out' ? new Response(null, { status: 302, headers: { location: '/app' } }) : apiError(409, 'account_switched');
+  if (now && now.id !== shown) return isSignOut(p) ? new Response(null, { status: 302, headers: { location: '/app' } }) : apiError(409, 'account_switched');
   const a = await authRoute(req, env, url); if (a) return a;
   if (p === '/favicon.ico' || p === '/icon.svg') return new Response(ICON_SVG, { headers: FAVICON_HEADERS });
   if (p === '/apple-touch-icon.png') return new Response(TOUCH_PNG, { headers: { 'content-type': 'image/png', 'cache-control': 'public, max-age=86400' } });

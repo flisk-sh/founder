@@ -43,7 +43,7 @@ describe('sign-in through login.flisk.si', () => {
     expect(r.headers.get('location')).toBe('/?signin=failed');
   });
   test('sign-out forgets the session', async () => {
-    const r = await worker.fetch(new Request(ORIGIN + '/auth/out'), env());
+    const r = await worker.fetch(new Request(ORIGIN + '/auth/signout'), env());
     expect(r.headers.get('location')).toBe('/');
     expect(cookieOf(r, '__Host-flisk_founder')).toContain('Max-Age=0');
   });
