@@ -20,6 +20,9 @@ export const fromOurPages = (req, env) => auth.fromOurPages(req, siteOf(env, req
 // A number for a local dev name, far above any real GitHub account number, so the two never meet.
 const devId = (login) => 1e10 + [...login].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 1e9, 7);
 
+/** /auth/out is the old address of sign-out. */
+export const isSignOut = (path) => path === '/auth/signout' || path === '/auth/out';
+
 export async function authRoute(req, env, url, now = Date.now()) {
   const p = url.pathname, site = siteOf(env, req);
   const local = env.DEV_LOGIN === '1' && ['localhost', '127.0.0.1'].includes(url.hostname);
@@ -38,7 +41,7 @@ export async function authRoute(req, env, url, now = Date.now()) {
     const login = (url.searchParams.get('login') || 'dev').replace(/[^A-Za-z0-9-]/g, '').slice(0, 39) || 'dev';
     return finish(env, site, { login, id: devId(login) }, '/app', now);
   }
-  if (p === '/auth/out') return new Response(null, { status: 302, headers: { location: '/', 'set-cookie': auth.signOut(site) } });
+  if (isSignOut(p)) return new Response(null, { status: 302, headers: { location: '/', 'set-cookie': auth.signOut(site) } });
   return null;
 }
 async function finish(env, site, who, next, now) {

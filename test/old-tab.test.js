@@ -17,7 +17,7 @@ test('after a switch the old tab reads, makes and signs out nothing', async () =
   expect(made.status).toBe(409);
   expect((await made.json()).error).toBe('account_switched');
   expect(e.DB.raw.query('SELECT id FROM businesses').all()).toEqual([]);
-  const out = await send(e, '/auth/out?as=gh_1', ben);
+  const out = await send(e, '/auth/signout?as=gh_1', ben);
   expect(out.headers.get('location')).toBe('/app');
   expect(out.headers.get('set-cookie')).toBeNull();
 });
@@ -26,8 +26,8 @@ test('its own page, and a page from before this check, go on; the switch opens t
   const e = env(), ben = await cookieOf(e, 'ben', 2);
   expect((await (await send(e, '/api/me', ben, 'gh_2')).json()).user.login).toBe('ben');
   expect((await send(e, '/api/me', ben)).status).toBe(200);
-  expect((await send(e, '/auth/out?as=gh_2', ben)).headers.get('set-cookie')).toContain('Max-Age=0');
-  expect((await send(e, '/auth/out', ben)).headers.get('set-cookie')).toContain('Max-Age=0');
+  expect((await send(e, '/auth/signout?as=gh_2', ben)).headers.get('set-cookie')).toContain('Max-Age=0');
+  expect((await send(e, '/auth/signout', ben)).headers.get('set-cookie')).toContain('Max-Age=0');
   const to = new URL((await send(e, '/auth/start?switch=1', ben)).headers.get('location'));
   expect(to.searchParams.get('prompt')).toBe('select_account');
 });

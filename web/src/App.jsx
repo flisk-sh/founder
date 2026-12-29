@@ -481,7 +481,7 @@ export function sideMenu(me, shownId, p, board) {
     ] : [{label: 'Add a business', picture: 'founder', href: '/app/new', current: p !== '/app/safety'}],
     foot: [{label: 'How we keep you safe', picture: 'login', href: '/app/safety'}],
     ...(s?.failed ? {alert: {title: nJobs(s.failed) + ' did not work', action: 'See why', href: at + '#jobs'}} : {}),
-    account: {name: me.user.login, switchTo: '/auth/start?switch=1', signOut: '/auth/out?as=' + me.user.id},
+    account: {name: me.user.login, switchTo: '/auth/start?switch=1', signOut: '/auth/signout?as=' + me.user.id},
   };
 }
 
@@ -732,7 +732,7 @@ export default function App() {
         {me.businesses.length < 3 && <Button label="Add a business" size="sm" variant={p === '/app/new' ? 'primary' : 'ghost'} icon={ic(PlusIcon)} onClick={() => go('/app/new')} />}
         <span style={{flex: 1}} />
         <button className="topbar-link" onClick={() => go('/app/safety')}><Icon icon={LockClosedIcon} size="sm" /><span>How we keep you safe</span></button>
-        <span className="topbar-user"><Avatar name={me.user.login} size="sm" /><span data-flisk-login="">{me.user.login}</span><a href="/auth/start?switch=1">Switch account</a><a href={'/auth/out?as=' + me.user.id}>Sign out</a></span>
+        <span className="topbar-user"><Avatar name={me.user.login} size="sm" /><span data-flisk-login="">{me.user.login}</span><a href="/auth/start?switch=1">Switch account</a><a href={'/auth/signout?as=' + me.user.id}>Sign out</a></span>
       </header>
       <main className="app-main">{view}</main>
     </div>
