@@ -117,7 +117,7 @@ function Onboard({onCreated}) {
       <VStack gap={2}><Heading level={1}>Tell us about your business</Heading><Text color="secondary">A sentence or two is enough. You will check everything before anything happens.</Text></VStack>
       {err && <Banner status="error" title={err} />}
       <Card><VStack gap={3}>
-        <TextArea label="Your business" isLabelHidden value={idea} onChange={setIdea} rows={3} placeholder="For example: a family pizzeria near the train station" />
+        <TextArea hasAutoFocus label="Your business" isLabelHidden value={idea} onChange={setIdea} rows={3} placeholder="For example: a family pizzeria near the train station" />
         <HStack gap={2} wrap="wrap">{EXAMPLES.map((x) => <Button key={x} label={x} size="sm" variant="secondary" onClick={() => setIdea(x)} />)}</HStack>
         <Collapsible trigger={<Text type="supporting" color="secondary">Choose a short name yourself (you can skip this)</Text>}>
           <div style={{maxWidth: 320, paddingTop: 8}}><TextInput label="Name" value={name} onChange={setName} placeholder="marios-pizza" description="Used for your web address, like marios-pizza.app.flisk.si" /></div>
