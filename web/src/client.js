@@ -37,7 +37,7 @@ export async function call(path, method = 'GET', body) {
     if (typeof location !== 'undefined') location.href = '/auth/start';
     throw new Error(ERR.sign_in);
   }
-  if (!r.ok) throw new Error((j.error === 'declined' && j.reason ? j.reason + ' ' : '') + (ERR[j.error] || 'Something went wrong. Please try again.'));
+  if (!r.ok) throw Object.assign(new Error((j.error === 'declined' && j.reason ? j.reason + ' ' : '') + (ERR[j.error] || 'Something went wrong. Please try again.')), {suggestions: j.suggestions ?? []});
   return j;
 }
 export const nJobs = (n) => n + (n === 1 ? ' job' : ' jobs');

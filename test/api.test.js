@@ -24,6 +24,15 @@ describe('names', () => {
     expect(checkName('a--b').error).toBe('name_invalid');
     expect(checkName('chat.flisk.si').error).toBe('name_invalid');
   });
+  test('a taken or held name comes with names that are free', async () => {
+    const { e, a, b, id } = await setup();
+    await req(e, b, '/api/businesses', 'POST', { name: 'acme-2' });
+    const taken = await (await req(e, b, '/api/businesses', 'POST', { name: 'acme' })).json();
+    expect(taken.suggestions).toEqual(['acme-3', 'acme-4', 'acme-5']);
+    await req(e, a, `/api/businesses/${id}`, 'DELETE', { confirm: 'acme' });
+    const held = await (await req(e, b, '/api/businesses', 'POST', { name: 'acme' })).json();
+    expect(held.suggestions).toEqual(['acme-3', 'acme-4', 'acme-5']);
+  });
   test('duplicate and held names are refused', async () => {
     const { e, a, b, id } = await setup();
     expect((await (await req(e, b, '/api/businesses', 'POST', { name: 'acme' })).json()).error).toBe('name_taken');
