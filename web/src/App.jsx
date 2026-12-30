@@ -97,13 +97,14 @@ function Landing() {
 // ---------- onboarding ----------
 const EXAMPLES = ['A family Italian restaurant in the old town', 'A bakery that delivers fresh bread every morning', 'Lunch boxes for offices nearby', 'A small café with live music on Fridays'];
 function Onboard({onCreated}) {
-  const [idea, setIdea] = useState(''), [name, setName] = useState(''), [err, setErr] = useState(''), [busy, setBusy] = useState(false), [tick, setTick] = useState(0);
+  const [idea, setIdea] = useState(''), [name, setName] = useState(''), [err, setErr] = useState(''), [free, setFree] = useState([]), [busy, setBusy] = useState(false), [tick, setTick] = useState(0);
   useEffect(() => { if (!busy) return; const t = setInterval(() => setTick((x) => x + 1), 900); return () => clearInterval(t); }, [busy]);
   const STEPS = ['Reading what you wrote', 'Writing a short description', 'Choosing how to measure success', 'Making a simple web page', 'Planning the first jobs'];
-  const go = async (e) => {
-    e?.preventDefault(); setBusy(true); setErr(''); setTick(0);
-    try { const j = await call('/api/onboard', 'POST', {idea, ...(name.trim() ? {name: name.trim().toLowerCase()} : {})}); onCreated(j.id); } catch (x) { setErr(x.message); setBusy(false); }
+  const make = async (wanted) => {
+    setBusy(true); setErr(''); setFree([]); setTick(0);
+    try { const j = await call('/api/onboard', 'POST', {idea, ...(wanted ? {name: wanted} : {})}); onCreated(j.id); } catch (x) { setErr(x.message); setFree(x.suggestions ?? []); setBusy(false); }
   };
+  const go = (e) => { e?.preventDefault(); return make(name.trim().toLowerCase()); };
   if (busy) return (
     <div className="page narrow"><Card><VStack gap={4}>
       <HStack gap={2} align="center"><Avatar name="Founder" size="sm" /><Heading level={2}>Making your plan</Heading></HStack>
@@ -116,6 +117,7 @@ function Onboard({onCreated}) {
     <div className="page narrow"><form onSubmit={go}><VStack gap={5}>
       <VStack gap={2}><Heading level={1}>Tell us about your business</Heading><Text color="secondary">A sentence or two is enough. You will check everything before anything happens.</Text></VStack>
       {err && <Banner status="error" title={err} />}
+      {free.length > 0 && <HStack gap={2} wrap="wrap">{free.map((n) => <Button key={n} label={'Use ' + n} size="sm" variant="secondary" onClick={() => { setName(n); make(n); }} />)}</HStack>}
       <Card><VStack gap={3}>
         <TextArea hasAutoFocus label="Your business" isLabelHidden value={idea} onChange={setIdea} rows={3} placeholder="For example: a family pizzeria near the train station" />
         <HStack gap={2} wrap="wrap">{EXAMPLES.map((x) => <Button key={x} label={x} size="sm" variant="secondary" onClick={() => setIdea(x)} />)}</HStack>

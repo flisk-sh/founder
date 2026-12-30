@@ -48,6 +48,20 @@ const err = (status, code) => apiError(status, code);
 const reply = ({ http, ...rest }) => (rest.error ? apiError(http, rest.error, rest) : json(200, rest));
 const str = (v, max) => String(v ?? '').trim().slice(0, max);
 
+// Up to three names like the wanted one that are free now, so that a taken name is never a dead end.
+async function freeNames(env, wanted, now) {
+  const free = [];
+  for (const end of [2, 3, 4, 5, 6, 7, 8, 9]) {
+    const n = checkName(`${wanted.slice(0, 28).replace(/-+$/, '')}-${end}`);
+    if (n.error) continue;
+    const used = await env.DB.prepare('SELECT 1 AS used FROM businesses WHERE name = ?1 UNION SELECT 1 FROM name_holds WHERE name = ?1 AND until > ?2').bind(n.name, now).first();
+    if (!used) free.push(n.name);
+    if (free.length === 3) break;
+  }
+  return free;
+}
+const nameRefused = async (env, code, wanted, now) => apiError(409, code, { suggestions: await freeNames(env, wanted, now) });
+
 export async function api(req, env, url, me, now = Date.now()) {
   const p = url.pathname, m = req.method;
   // A change must come from this site's own page: blocks cross-site form posts even if a cookie rides along.
@@ -75,8 +89,8 @@ export async function api(req, env, url, me, now = Date.now()) {
     if (body.name) {
       const taken = await env.DB.prepare('SELECT 1 FROM businesses WHERE name = ?').bind(base.name).first();
       const held = await env.DB.prepare('SELECT until FROM name_holds WHERE name = ?').bind(base.name).first();
-      if (taken) return err(409, 'name_taken');
-      if (held && held.until > now) return err(409, 'name_held');
+      if (taken) return nameRefused(env, 'name_taken', base.name, now);
+      if (held && held.until > now) return nameRefused(env, 'name_held', base.name, now);
     }
     if (base.error) base = { name: 'biz-' + crypto.randomUUID().slice(0, 6) };
     const bid = id();
@@ -110,12 +124,12 @@ export async function api(req, env, url, me, now = Date.now()) {
     const count = await env.DB.prepare('SELECT COUNT(*) AS c FROM businesses WHERE user_id = ?').bind(me.id).first();
     if (count.c >= 3) return err(400, 'limit_reached');
     const hold = await env.DB.prepare('SELECT until FROM name_holds WHERE name = ?').bind(n.name).first();
-    if (hold && hold.until > now) return err(409, 'name_held');
+    if (hold && hold.until > now) return nameRefused(env, 'name_held', n.name, now);
     const bid = id();
     try {
       await env.DB.prepare('INSERT INTO businesses (id, user_id, name, one_liner, north_star, status, created) VALUES (?, ?, ?, ?, ?, ?, ?)')
         .bind(bid, me.id, n.name, str(body.one_liner, 160), str(body.north_star, 80), 'paused', now).run();
-    } catch { return err(409, 'name_taken'); }
+    } catch { return nameRefused(env, 'name_taken', n.name, now); }
     await audit(env, bid, me.id, 'created', `Made ${n.name}. Nothing happens until you press Start.`, now);
     return json(201, { id: bid, name: n.name });
   }
