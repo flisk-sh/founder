@@ -52,7 +52,7 @@ const str = (v, max) => String(v ?? '').trim().slice(0, max);
 async function freeNames(env, wanted, now) {
   const free = [];
   for (const end of [2, 3, 4, 5, 6, 7, 8, 9]) {
-    const n = checkName(`${wanted.slice(0, 28).replace(/-+$/, '')}-${end}`);
+    const n = checkName(`${wanted.slice(0, 28).replace(/-$/, '')}-${end}`);
     if (n.error) continue;
     const used = await env.DB.prepare('SELECT 1 AS used FROM businesses WHERE name = ?1 UNION SELECT 1 FROM name_holds WHERE name = ?1 AND until > ?2').bind(n.name, now).first();
     if (!used) free.push(n.name);

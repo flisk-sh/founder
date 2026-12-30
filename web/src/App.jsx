@@ -117,7 +117,7 @@ function Onboard({onCreated}) {
     <div className="page narrow"><form onSubmit={go}><VStack gap={5}>
       <VStack gap={2}><Heading level={1}>Tell us about your business</Heading><Text color="secondary">A sentence or two is enough. You will check everything before anything happens.</Text></VStack>
       {err && <Banner status="error" title={err} />}
-      {free.length > 0 && <HStack gap={2} wrap="wrap">{free.map((n) => <Button key={n} label={'Use ' + n} size="sm" variant="secondary" onClick={() => { setName(n); make(n); }} />)}</HStack>}
+      {free.length > 0 && <HStack gap={2} wrap="wrap">{free.map((n) => <Button key={n} label={'Use ' + n} size="sm" variant="secondary" onClick={() => { setName(n); void make(n); }} />)}</HStack>}
       <Card><VStack gap={3}>
         <TextArea hasAutoFocus label="Your business" isLabelHidden value={idea} onChange={setIdea} rows={3} placeholder="For example: a family pizzeria near the train station" />
         <HStack gap={2} wrap="wrap">{EXAMPLES.map((x) => <Button key={x} label={x} size="sm" variant="secondary" onClick={() => setIdea(x)} />)}</HStack>
